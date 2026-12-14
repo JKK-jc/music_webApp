@@ -1,0 +1,67 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Inject JOOX token from secret
+        env:
+          JOOX_TOKEN: ${{ secrets.JOOX_TOKEN }}
+        run: |
+          if [ -z "$JOOX_TOKEN" ]; then
+            echo "ERROR: JOOX_TOKEN secret is not set"
+            exit 1
+          fi
+          python3 - <<'PY'
+          import os
+          token = os.environ['JOOX_TOKEN']
+          p = 'index.html'
+          s = open(p, encoding='utf-8').read()
+          if '__JOOX_TOKEN__' not in s:
+            print('WARN: placeholder not found; token may already be injected')
+          s = s.replace('__JOOX_TOKEN__', token)
+          open(p, 'w', encoding='utf-8').write(s)
+          print('token injected')
+          PY
+
+      - name: Remove build-only files from output
+        run: |
+          rm -f make_icons.py
+          rm -f 开发文档.md
+          rm -rf scripts
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

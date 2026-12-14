@@ -2216,7 +2216,8 @@
       return added;
     }
 
-    const JOOX_TOKEN = 'f84ao9lMF_q7husBWRfgUw';
+    // JOOX token 由 GitHub Actions 在部署时从 Secrets 注入（__JOOX_TOKEN__ 占位符）
+    const JOOX_TOKEN = '__JOOX_TOKEN__';
     const JOOX_BR = 4;
 
     // JOOX 搜索
