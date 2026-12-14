@@ -3572,7 +3572,18 @@
       installRecoveryHooks();
       if('serviceWorker' in navigator && /^(https:|http:\/\/localhost)/.test(location.protocol+'//'+location.hostname)){
         window.addEventListener('load',()=>{
-          navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('sw register failed',e));
+          navigator.serviceWorker.register('./sw.js').then(reg=>{
+            // 发现新版本 SW 时，让旧版立即让位；activate 中的 clients.navigate 会刷新页面
+            reg.addEventListener('updatefound',()=>{
+              const nw=reg.installing;
+              if(!nw)return;
+              nw.addEventListener('statechange',()=>{
+                if(nw.state==='installed' && navigator.serviceWorker.controller){
+                  nw.postMessage('SKIP_WAITING');
+                }
+              });
+            });
+          }).catch(e=>console.warn('sw register failed',e));
         });
       }
     }
