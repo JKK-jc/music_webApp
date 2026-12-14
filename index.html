@@ -4,7 +4,13 @@
   <meta charset="UTF-8" />
   <title>皮卡丘的音乐站 - Pikachu Music</title>
   <meta name="referrer" content="no-referrer" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#02030a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="皮卡丘音乐" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <!-- 圆润可爱字体 -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1274,22 +1280,22 @@
           <div class="source-row">
             <label class="source-chip ripple-target">
               <span class="source-dot netease"></span>
-              <input type="checkbox" data-source="netease" checked />
+              <input type="checkbox" data-source="netease" />
               <span>网易云</span>
             </label>
             <label class="source-chip ripple-target">
               <span class="source-dot qq"></span>
-              <input type="checkbox" data-source="qq" checked />
+              <input type="checkbox" data-source="qq" />
               <span>QQ</span>
             </label>
             <label class="source-chip ripple-target">
               <span class="source-dot kuwo"></span>
-              <input type="checkbox" data-source="kuwo" checked />
+              <input type="checkbox" data-source="kuwo" />
               <span>酷我</span>
             </label>
             <label class="source-chip ripple-target">
               <span class="source-dot joox"></span>
-              <input type="checkbox" data-source="joox" />
+              <input type="checkbox" data-source="joox" checked />
               <span>JOOX</span>
             </label>
           </div>
@@ -1680,7 +1686,7 @@
 
     const state = {
       language:'zh',
-      enabledSources:{netease:true, qq:true, kuwo:true, joox:false},
+      enabledSources:{netease:false, qq:false, kuwo:false, joox:true},
       perSourceLimit:10,
       perSourceCurrentLimit:{netease:10, qq:10, kuwo:10, joox:10},
       perSourcePage:{netease:1, qq:1, kuwo:1, joox:1},
@@ -1776,18 +1782,32 @@
       return 'normal';
     }
 
-    // ========== 新增：统一根据音频链接后缀判断音质 ==========
+    // ========== 统一根据音频链接判断音质（如实显示码率） ==========
     function inferQualityFromUrl(url){
       if(!url) return {tag:null,label:''};
-      let base = url.split('?')[0].toLowerCase();
+      const base = url.split('?')[0].toLowerCase();
       const m = base.match(/\.([a-z0-9]+)$/);
       const ext = m ? m[1] : '';
       const losslessExts = ['flac','wav','ape','alac','aiff'];
       if (losslessExts.includes(ext)) {
         return {tag:'lossless', label:'LOSSLESS'};
       }
-      // 其他一律当作 320K 显示
-      return {tag:'320k', label:'320K'};
+      // JOOX 文件名前缀携带码率：M800=MP3 320 / M500=MP3 128 / C600=AAC 192 / C400=AAC 96 / C200=AAC 48
+      const jooxPrefix = base.match(/(?:^|\/)(m800|m500|c600|c400|c200|o800|o600)[a-z0-9]*\.(?:mp3|m4a|ogg)$/);
+      if(jooxPrefix){
+        const p=jooxPrefix[1];
+        if(p==='m800')return {tag:'320k',label:'MP3 320'};
+        if(p==='m500')return {tag:'128k',label:'MP3 128'};
+        if(p==='c600')return {tag:'192k',label:'AAC 192'};
+        if(p==='c400')return {tag:'96k',label:'AAC 96'};
+        if(p==='c200')return {tag:'48k',label:'AAC 48'};
+        if(p==='o800')return {tag:'320k',label:'OGG 320'};
+        if(p==='o600')return {tag:'192k',label:'OGG 192'};
+      }
+      if(ext==='mp3')return {tag:'320k',label:'MP3'};
+      if(ext==='m4a'||ext==='aac')return {tag:'192k',label:'AAC'};
+      if(ext==='ogg')return {tag:'192k',label:'OGG'};
+      return {tag:null,label:''};
     }
 
     // ===================== 歌单缓存 / 导出 =====================
@@ -2290,9 +2310,7 @@
       dom.searchCount.textContent=state.searchResults.length.toString();
       renderMiniSearchList();
       renderPlaylistList();
-      if(!state.currentTrack && state.searchResults.length){
-        playFromList('results',0);
-      }
+      // 移动端浏览器禁止非用户手势触发的有声播放，搜索后不自动播放，由用户点歌开始
       if(!reset){
         if(added===0){state.noMoreResults=true;showToast(t('toastNoMore'));}
         else state.noMoreResults=false;
@@ -2506,8 +2524,14 @@
         }
       }
 
+      function isMobileDevice(){
+        return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+      }
+
       async function pickJooxPlayUrl(links){
-        const order=['Atmos全景声','无损FLAC','Hi-Res无损','母带无损','OGG 320','MP3 320','AAC 192','OGG 192','MP3 128','AAC 96','AAC 48'];
+        const desktopOrder=['Atmos全景声','无损FLAC','Hi-Res无损','母带无损','OGG 320','MP3 320','AAC 192','OGG 192','MP3 128','AAC 96','AAC 48'];
+        const mobileOrder=['MP3 320','MP3 128','AAC 192','AAC 96','AAC 48','OGG 320','OGG 192'];
+        const order=isMobileDevice()?mobileOrder:desktopOrder;
         for(const name of order){
           const u=links[name];
           if(!u)continue;
@@ -2516,7 +2540,7 @@
             return {url:u, tag:'lossless', label:'LOSSLESS', text:name};
           }
           const m=name.match(/(\d+)$/);
-          if(m)return {url:u, tag:m[1]+'k', label:m[1]+'K', text:name};
+          if(m)return {url:u, tag:m[1]+'k', label:name, text:name};
           return {url:u, tag:null, label:null, text:name};
         }
         return {url:null, tag:null, label:null, text:null};
@@ -2627,6 +2651,124 @@
       }
     }
 
+    // ===================== 媒体会话（锁屏 / 车机按键 / 后台播放） =====================
+    // 注意：Media Session 只提供元数据与系统控件，不负责保活；
+    // 保活依赖 <audio> 元素 + 用户手势 + audioSession.playback
+
+    let mediaSessionReady = false;
+
+    function setupMediaSession(track){
+      try{
+        // Safari 16.4+：让纯音频在静音键开启、锁屏后仍可播放
+        if('audioSession' in navigator){
+          try{ navigator.audioSession.type='playback'; }catch(e){}
+        }
+        if(!('mediaSession' in navigator)) return;
+        const artwork=(track.cover)
+          ? [{src:track.cover,sizes:'512x512',type:'image/jpeg'}]
+          : [];
+        navigator.mediaSession.metadata=new MediaMetadata({
+          title:track.title||'',
+          artist:track.artist||'',
+          album:track.album||'Pikachu Music',
+          artwork
+        });
+        if(!mediaSessionReady){
+          const actions={
+            play:()=>dom.audio.play().catch(()=>{}),
+            pause:()=>dom.audio.pause(),
+            previoustrack:()=>playNext('prev'),
+            nexttrack:()=>playNext('next')
+          };
+          for(const [action,handler] of Object.entries(actions)){
+            try{ navigator.mediaSession.setActionHandler(action,handler); }catch(e){}
+          }
+          mediaSessionReady=true;
+        }
+        navigator.mediaSession.playbackState='playing';
+      }catch(e){
+        console.warn('media session setup failed',e);
+      }
+    }
+
+    function updateMediaSessionPosition(current,duration){
+      if(!('mediaSession' in navigator) || !setPositionStateAvailable) return;
+      if(!(duration>0) || !isFinite(duration)) return;
+      try{
+        navigator.mediaSession.setPositionState({
+          duration,
+          position:Math.min(Math.max(current||0,0),duration),
+          playbackRate:1
+        });
+      }catch(e){}
+    }
+
+    const setPositionStateAvailable =
+      ('mediaSession' in navigator) && typeof navigator.mediaSession.setPositionState==='function';
+
+    // ---------- 中断恢复：iOS 冻结检测 + vkey 过期重新解析 ----------
+    let lastAudioProgressAt=0;
+    let lastAudioProgressPos=-1;
+    let recovering=false;
+
+    function markAudioProgress(current){
+      lastAudioProgressAt=Date.now();
+      lastAudioProgressPos=current||0;
+    }
+
+    async function recoverCurrentTrack(reason){
+      if(recovering) return;
+      const track=state.currentTrack;
+      if(!track) return;
+      recovering=true;
+      try{
+        console.warn('recovering audio:',reason);
+        // 强制重新解析详情，刷新可能已过期的 vkey 直链
+        track.detailsLoaded=false;
+        track.audioUrl=null;
+        await ensureTrackDetails(track);
+        if(!track.audioUrl){showToast('恢复失败，请重新点歌');return;}
+        dom.audio.src=track.audioUrl;
+        await dom.audio.play();
+        setupMediaSession(track);
+        showToast('已恢复播放');
+      }catch(e){
+        console.error('recover failed',e);
+        showToast('恢复失败，请重新点歌');
+      }finally{
+        recovering=false;
+      }
+    }
+
+    function installRecoveryHooks(){
+      // 回到前台时若处于"暂停=false 但进度停滞"，判定为 iOS 冻结
+      document.addEventListener('visibilitychange',()=>{
+        if(document.hidden || !state.currentTrack) return;
+        if(dom.audio.paused || !state.isPlaying) return;
+        const stalledFor=Date.now()-lastAudioProgressAt;
+        const posStalled=Math.abs((dom.audio.currentTime||0)-lastAudioProgressPos)<0.2;
+        if(stalledFor>1500 && posStalled){
+          showToast('检测到播放中断，正在恢复…');
+          recoverCurrentTrack('frozen-after-background');
+        }
+      });
+      // 音频加载失败或长时间卡顿，重新解析直链
+      dom.audio.addEventListener('error',()=>{
+        if(state.currentTrack && !recovering){
+          recoverCurrentTrack('media-error');
+        }
+      });
+      dom.audio.addEventListener('stalled',()=>{
+        if(!state.currentTrack || recovering || dom.audio.paused) return;
+        setTimeout(()=>{
+          const pos=dom.audio.currentTime||0;
+          if(Math.abs(pos-lastAudioProgressPos)<0.2 && Date.now()-lastAudioProgressAt>2000){
+            recoverCurrentTrack('stalled');
+          }
+        },4000);
+      });
+    }
+
     // ===================== 收藏 / 播放 =====================
 
     function isFavorite(track){
@@ -2698,9 +2840,15 @@
         state.isPlaying=true;
         dom.playBtn.textContent='⏸';
         dom.playerStatus.textContent=t('playerStatusPlaying');
+        setupMediaSession(track);
       }catch(e){
         console.error(e);
-        showToast(t('toastPlayError'));
+        // 非用户手势触发的 play() 会被浏览器拦截，提示用户手动点击
+        if(e && e.name==='NotAllowedError'){
+          showToast('请点击播放按钮开始播放');
+        }else{
+          showToast(t('toastPlayError'));
+        }
         dom.playerStatus.textContent=t('playerStatusIdle');
       }
 
@@ -3273,6 +3421,7 @@
         dom.audio.volume=parseFloat(dom.volumeSlider.value);
       });
 
+      let lastPositionReport=0;
       dom.audio.addEventListener('timeupdate',()=>{
         const cur=dom.audio.currentTime||0, dur=dom.audio.duration||0;
         dom.currentTime.textContent=formatTime(cur);
@@ -3286,20 +3435,35 @@
         const intensity = Math.abs(Math.sin(cur * 2.3));
         audioLevel = 0.3 + 0.7 * intensity * (dom.audio.volume || 1);
         updateLyricsHighlight(cur);
+        const now=Date.now();
+        if(now-lastPositionReport>2000){
+          lastPositionReport=now;
+          updateMediaSessionPosition(cur,dur);
+        }
+        if(!dom.audio.paused) markAudioProgress(cur);
       });
       dom.audio.addEventListener('play',()=>{
         state.isPlaying=true;
         dom.playBtn.textContent='⏸';
         dom.playerStatus.textContent=t('playerStatusPlaying');
+        if('mediaSession' in navigator){
+          try{ navigator.mediaSession.playbackState='playing'; }catch(e){}
+        }
       });
       dom.audio.addEventListener('pause',()=>{
         state.isPlaying=false;
         dom.playBtn.textContent='▶';
         dom.playerStatus.textContent=t('playerStatusPaused');
         audioLevel = 0;
+        if('mediaSession' in navigator){
+          try{ navigator.mediaSession.playbackState='paused'; }catch(e){}
+        }
       });
       dom.audio.addEventListener('ended',()=>{
         audioLevel = 0;
+        if('mediaSession' in navigator){
+          try{ navigator.mediaSession.playbackState='none'; }catch(e){}
+        }
         playNext('next');
       });
 
@@ -3408,6 +3572,12 @@
       renderPlaylistList();
       setPlaymodeUI();
       dom.audio.volume=parseFloat(dom.volumeSlider.value);
+      installRecoveryHooks();
+      if('serviceWorker' in navigator && /^(https:|http:\/\/localhost)/.test(location.protocol+'//'+location.hostname)){
+        window.addEventListener('load',()=>{
+          navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('sw register failed',e));
+        });
+      }
     }
 
     document.addEventListener('DOMContentLoaded',init);
