@@ -3018,6 +3018,8 @@
       if(!track)return;
       state.currentTrack=track;
       state.playContext=context||state.playContext;
+      // 移动端：从搜索/歌单点歌后自动回到播放主视图
+      if(typeof setMobileView==='function' && mobileView!=='player')setMobileView('player');
 
       const applyUI=()=>{
         dom.trackTitle.textContent=track.title||'';
