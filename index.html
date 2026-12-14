@@ -2,7 +2,7 @@
 <html lang="zh">
 <head>
   <meta charset="UTF-8" />
-  <title>皮卡丘的音乐站 - Pikachu Music</title>
+  <title>JKK的小曲库 - Music Library</title>
   <meta name="referrer" content="no-referrer" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#02030a" />
@@ -495,13 +495,23 @@
       min-height: 0;
     }
     .player-top {
-      display: flex;
+      display: grid;
+      grid-template-columns: 130px 1fr;
+      grid-template-rows: auto minmax(80px,1fr);
+      grid-template-areas: "cover main" "lyrics lyrics";
       gap: 10px;
       position: relative;
       z-index: 1;
       min-height: 165px;
-      flex-shrink: 0;
+      flex: 1;
+      min-height: 0;
     }
+    /* 封面/歌词舞台：桌面用 contents 让子项进入 grid，移动端横向两页滑动 */
+    .player-stage{display:contents;}
+    .stage-cover{grid-area:cover;min-width:0;}
+    .stage-lyrics{grid-area:lyrics;min-width:0;display:flex;}
+    .stage-lyrics .lyrics-container{flex:1;}
+    .stage-dots{display:none;}
 
     .cover-wrapper {
       width: 130px;
@@ -557,10 +567,12 @@
     @keyframes disc-spin { to { transform:rotate(360deg);} }
 
     .player-main {
+      grid-area:main;
       flex:1;
       display:flex;
       flex-direction:column;
       gap:6px;
+      min-width:0;
     }
     .track-title-row {
       display:flex;
@@ -920,22 +932,25 @@
       flex-shrink:0;
     }
     .playmode-btn {
-      border:none;
-      border-radius:999px;
-      width:24px; height:24px;
+      border:1px solid rgba(255,255,255,0.12);
+      border-radius:12px;
+      width:36px; height:36px;
       display:flex;
       align-items:center;
       justify-content:center;
-      font-size:12px;
+      font-size:14px;
       background:rgba(0,0,0,0.35);
       color:var(--text-sub);
       cursor:pointer;
-      box-shadow:0 0 8px rgba(0,0,0,0.8);
+      transition:transform .15s,background .2s,color .2s;
     }
+    .playmode-btn svg{width:20px;height:20px;display:block;}
+    .playmode-btn:active{transform:scale(0.92);}
     .playmode-btn.active {
-      background:radial-gradient(circle at 30% 0, rgba(255,255,255,0.18), rgba(110,190,255,0.95));
-      color:#02030a;
-      box-shadow:0 0 10px rgba(110,190,255,0.95);
+      background:radial-gradient(circle at 30% 0, rgba(255,255,255,0.25), var(--accent-strong));
+      color:#231b08;
+      border-color:rgba(245,200,76,0.7);
+      box-shadow:0 0 12px rgba(245,200,76,0.7);
     }
 
     .playlist-list {
@@ -1157,6 +1172,22 @@
       color:var(--text-sub);
     }
 
+    .add-playlist-options{
+      display:flex;flex-direction:column;gap:8px;
+      max-height:50vh;overflow-y:auto;margin:6px 0 10px;
+    }
+    .add-playlist-option{
+      display:flex;align-items:center;justify-content:space-between;
+      padding:12px 14px;border-radius:12px;cursor:pointer;
+      background:rgba(255,255,255,0.05);
+      border:1px solid rgba(255,255,255,0.1);
+      color:var(--text-main);font-size:14px;min-height:48px;
+    }
+    .add-playlist-option:active{background:rgba(255,255,255,0.13);}
+    .add-playlist-option .pl-count{font-size:11px;color:var(--text-sub);}
+    .add-playlist-option.included{border-color:rgba(245,200,76,0.5);}
+    .add-playlist-empty{padding:20px;text-align:center;color:var(--text-sub);font-size:13px;}
+
     .modal input {
       width:100%;
       padding:7px 10px;
@@ -1269,34 +1300,41 @@
       .app > footer{order:3;}
       .mobile-tabbar{order:4;}
 
-      /* 移动端精简 header：去掉中英切换与快捷键说明 */
-      header{padding:4px 2px;}
+      /* 移动端 header：头像+名称只在播放页显示；搜索框在名称下方一行 */
+      .app[data-view="playlist"] > header,
+      .layout[data-view="playlist"] ~ header{display:none;}
+      header{
+        padding:6px 10px 8px;
+        flex-wrap:wrap;
+      }
+      /* header 与 layout 同级：用 layout 的 data-view 控制 header 显示 */
+      .app:has(.layout[data-view="playlist"]) > header{display:none;}
       .pikachu-box{width:44px;height:44px;}
-      .title-text h1{font-size:15px;}
+      .title-text h1{font-size:16px;}
       .title-text p{display:none;}
       .shortcut-hint{display:none;}
       .shortcut-toggle-btn{display:none !important;}
       .lang-toggle{display:none !important;}
-      .header-controls{gap:8px;}
+      .header-controls{display:none !important;}
       .desktop-only{display:none !important;}
 
-      /* 移动端播放页搜索框：font-size≥16px 防止 iOS 聚焦放大 */
+      /* 移动端搜索框：位于名称下方，一行，回车搜索，font-size≥16px 防 iOS 放大 */
       .mobile-player-search{
-        display:flex;gap:8px;margin:2px 0 4px;
+        display:flex;gap:8px;margin:6px 0 0;
+        width:100%;order:2;
       }
       .mobile-player-search input{
-        flex:1;min-width:0;
+        flex:1;min-width:0;width:100%;
         border:1px solid rgba(255,255,255,0.14);
-        background:rgba(5,7,22,0.9);
-        border-radius:999px;padding:10px 16px;
+        background:rgba(5,7,22,0.9) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa0b5' stroke-width='2' stroke-linecap='round'><circle cx='11' cy='11' r='7'/><path d='M20 20l-4-4'/></svg>") no-repeat 14px center;
+        background-size:18px 18px;
+        border-radius:999px;padding:11px 16px 11px 42px;
         color:var(--text-main);font-size:16px;outline:none;
+        -webkit-appearance:none;appearance:none;
       }
       .mobile-player-search input::placeholder{color:var(--text-sub);font-size:16px;}
-      .mobile-player-search button{
-        border:none;border-radius:999px;padding:0 18px;min-height:44px;
-        background:radial-gradient(circle at 30% 0,rgba(255,255,255,0.28),var(--accent));
-        color:#231b08;font-weight:600;font-size:14px;cursor:pointer;
-      }
+      .mobile-player-search input::-webkit-search-cancel-button{-webkit-appearance:none;}
+      .mobile-player-search button{display:none !important;}
 
       /* 搜索结果浮层 */
       .mobile-result-sheet{
@@ -1351,19 +1389,53 @@
       }
       .player-panel .panel-header{margin-bottom:6px;}
       .player-top{
+        display:flex;
         flex-direction:column;
-        align-items:center;
-        gap:8px;
+        align-items:stretch;
+        gap:6px;
         min-height:auto;
         flex-shrink:0;
         margin-top:2px;
       }
-      .cover-wrapper{
-        width:min(46vw,180px);
-        height:min(46vw,180px);
-        border-radius:20px;
-        margin:2px auto;
+      /* 封面/歌词横向两页滑动 */
+      .player-stage{
+        display:flex !important;
+        flex-direction:row;
+        width:100%;
+        height:min(56vw,210px);
+        overflow-x:auto;
+        overflow-y:hidden;
+        scroll-snap-type:x mandatory;
+        scrollbar-width:none;
+        border-radius:18px;
       }
+      .player-stage::-webkit-scrollbar{display:none;}
+      .stage-page{
+        flex:0 0 100%;
+        width:100%;height:100%;
+        scroll-snap-align:start;
+        display:flex;align-items:center;justify-content:center;
+      }
+      .stage-cover .cover-wrapper{
+        width:min(52vw,190px);
+        height:min(52vw,190px);
+        border-radius:20px;
+        margin:0;
+      }
+      .stage-lyrics .lyrics-container{
+        width:100%;height:100%;
+        flex:none;
+        border-radius:14px;
+      }
+      .stage-dots{
+        display:flex;justify-content:center;gap:6px;
+        margin-top:2px;
+      }
+      .stage-dot{
+        width:6px;height:6px;border-radius:999px;
+        background:rgba(255,255,255,0.28);transition:background .2s,width .2s;
+      }
+      .stage-dot.active{background:var(--accent-strong);width:16px;}
       .cover-placeholder{font-size:12px;}
       .player-main{width:100%;gap:6px;}
       .track-title-row{align-items:center;}
@@ -1388,25 +1460,25 @@
       /* 去掉音量条：使用手机系统音量 */
       .control-secondary{display:none !important;}
 
-      /* 歌词：移动端紧凑单行滚动显示，自动跟随 */
+      /* 歌词：移动端在 stage 第二页占满高度，自动跟随滚动 */
       .player-panel .lyrics-container{
         display:block;
         flex:none;
-        height:60px;
-        min-height:60px;
-        max-height:60px;
-        margin-top:4px;
-        border-radius:12px;
-        overflow:hidden;
+        height:100%;
+        min-height:0;
+        max-height:none;
+        margin:0;
+        border-radius:14px;
+        overflow-y:auto;
         background:rgba(5,7,22,0.4);
         border:1px solid rgba(255,255,255,0.06);
       }
       .player-panel .lyrics-container::before,
       .player-panel .lyrics-container::after{display:none;}
-      .player-panel .lyrics-inner{padding:8px 0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;}
+      .player-panel .lyrics-inner{padding:12px 10px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;min-height:100%;}
       .player-panel .lyrics-title-line{display:none;}
       .player-panel .lyrics-empty{font-size:13px;line-height:1.5;text-align:center;padding:0 10px;}
-      .player-panel .lyrics-line{font-size:15px;line-height:1.5;opacity:.4;transition:opacity .2s,transform .2s;white-space:nowrap;}
+      .player-panel .lyrics-line{font-size:16px;line-height:1.6;opacity:.4;transition:opacity .2s,transform .2s;white-space:nowrap;}
       .player-panel .lyrics-line.active{opacity:1;transform:scale(1.05);color:var(--accent-strong);}
 
       /* 搜索页 / 歌单页：占满可用高度，内部滚动 */
@@ -1511,9 +1583,14 @@
           <img src="pikachu.gif" alt="Pikachu" class="pikachu-img">
         </div>
         <div class="title-text">
-          <h1 data-i18n="appTitle">皮卡丘的音乐站</h1>
+          <h1 data-i18n="appTitle">JKK的小曲库</h1>
           <p data-i18n="authorLabel">作者：Zhenchao Jin + GPT 5.1</p>
         </div>
+      </div>
+      <!-- 移动端搜索框：位于头像/名称下方，一行显示，回车搜索 -->
+      <div class="mobile-player-search" id="mobile-player-search">
+        <input id="mobile-search-input" type="search" enterkeyhint="search"
+               placeholder="搜索歌曲 / 歌手，回车搜索…" autocomplete="off" />
       </div>
       <div class="header-controls">
         <div class="lang-toggle ripple-target">
@@ -1601,13 +1678,6 @@
           <span class="chip desktop-only" data-i18n="playerSubtitle">歌词动态高亮 · 炫酷霓虹</span>
         </div>
 
-        <!-- 移动端播放页搜索框 -->
-        <div class="mobile-player-search" id="mobile-player-search">
-          <input id="mobile-search-input" type="search" enterkeyhint="search"
-                 placeholder="搜索歌曲 / 歌手" autocomplete="off" />
-          <button id="mobile-search-btn" aria-label="搜索">搜索</button>
-        </div>
-
         <!-- 搜索结果浮层（播放页内） -->
         <div class="mobile-result-sheet" id="mobile-result-sheet" aria-hidden="true">
           <div class="mobile-result-head">
@@ -1618,13 +1688,27 @@
         </div>
 
         <div class="player-top">
-          <div class="cover-wrapper">
-            <img id="cover-img" src="" alt="cover" />
-            <div class="cover-placeholder">
-              <div class="cover-disc"></div>
-              <div data-i18n="coverHint">搜索并播放一首歌吧！</div>
+          <div class="player-stage" id="player-stage">
+            <div class="stage-page stage-cover">
+              <div class="cover-wrapper">
+                <img id="cover-img" src="" alt="cover" />
+                <div class="cover-placeholder">
+                  <div class="cover-disc"></div>
+                  <div data-i18n="coverHint">搜索并播放一首歌吧！</div>
+                </div>
+              </div>
+            </div>
+            <div class="stage-page stage-lyrics">
+              <div class="lyrics-container">
+                <div id="lyrics-inner" class="lyrics-inner">
+                  <div id="lyrics-empty" class="lyrics-empty" data-i18n="lyricsEmpty">
+                    暂无歌词，试着播放一首支持歌词的歌曲。
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
+          <div class="stage-dots" id="stage-dots"><span class="stage-dot active"></span><span class="stage-dot"></span></div>
           <div class="player-main">
             <div class="track-title-row">
               <div class="track-text">
@@ -1639,6 +1723,7 @@
                 <div class="player-btn-row">
                   <button id="fav-btn" class="btn btn-secondary btn-icon ripple-target" title="收藏 (F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.7-7.5 1.1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></button>
                   <button id="download-btn" class="btn btn-secondary btn-icon ripple-target" title="下载"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg></button>
+                  <button id="add-playlist-btn" class="btn btn-secondary btn-icon ripple-target" title="加入歌单"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M18 12v8M14 16h8"/></svg></button>
                 </div>
                 <div id="player-status" class="status-pill" data-i18n="playerStatusIdle">空闲</div>
               </div>
@@ -1669,14 +1754,6 @@
           </div>
         </div>
 
-        <div class="lyrics-container">
-          <div id="lyrics-inner" class="lyrics-inner">
-            <div id="lyrics-empty" class="lyrics-empty" data-i18n="lyricsEmpty">
-              暂无歌词，试着播放一首支持歌词的歌曲。
-            </div>
-          </div>
-        </div>
-
         <audio id="audio" preload="metadata"></audio>
       </section>
 
@@ -1699,9 +1776,9 @@
             <div class="playlist-top-row">
               <span id="playlist-info" class="playlist-info"></span>
               <div class="playmode-row">
-                <button class="playmode-btn active ripple-target" data-mode="list" title="列表循环">🔁</button>
-                <button class="playmode-btn ripple-target" data-mode="single" title="单曲循环">🔂</button>
-                <button class="playmode-btn ripple-target" data-mode="shuffle" title="随机播放">🔀</button>
+                <button class="playmode-btn active ripple-target" data-mode="list" title="列表循环"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></button>
+                <button class="playmode-btn ripple-target" data-mode="single" title="单曲循环"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H8"/><text x="10" y="20" font-size="9" fill="currentColor" stroke="none" font-weight="700">1</text></svg></button>
+                <button class="playmode-btn ripple-target" data-mode="shuffle" title="随机播放"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg></button>
               </div>
             </div>
             <div id="playlist-select-row" class="playlist-select-row" style="display:none;">
@@ -1727,9 +1804,6 @@
     <nav class="mobile-tabbar" id="mobile-tabbar">
       <button class="mobile-tab active" data-view="player" aria-label="播放">
         <span class="mobile-tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="7" rx="2"/><rect x="17" y="14" width="4" height="7" rx="2"/></svg></span><span class="mobile-tab-label" data-i18n="tabPlayer">播放</span>
-      </button>
-      <button class="mobile-tab" data-view="search" aria-label="搜索">
-        <span class="mobile-tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></span><span class="mobile-tab-label" data-i18n="searchButton">搜索</span>
       </button>
       <button class="mobile-tab" data-view="playlist" aria-label="歌单">
         <span class="mobile-tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span><span class="mobile-tab-label" data-i18n="tabCustomLists">歌单</span>
@@ -1780,6 +1854,24 @@
     </div>
   </div>
 
+  <!-- 加入歌单弹窗 -->
+  <div id="add-playlist-modal" class="modal-backdrop">
+    <div class="modal ripple-target">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="modal-title-icon">🎵</div>
+          <span>加入歌单</span>
+        </div>
+        <button id="add-playlist-close" class="modal-close-btn">×</button>
+      </div>
+      <p class="modal-desc">选择要加入的歌单</p>
+      <div id="add-playlist-options" class="add-playlist-options"></div>
+      <div class="modal-actions">
+        <button id="add-playlist-cancel" class="btn btn-ghost ripple-target" data-i18n="modalCancel">取消</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 快捷键说明弹窗 -->
   <div id="shortcut-modal" class="modal-backdrop">
     <div class="modal ripple-target">
@@ -1791,7 +1883,7 @@
         <button id="shortcut-close" class="modal-close-btn">×</button>
       </div>
       <p class="modal-desc" data-i18n="shortcutPanelDesc">
-        使用键盘可以更加方便地控制皮卡丘的音乐站：
+        使用键盘可以更加方便地控制 JKK的小曲库：
       </p>
       <div class="shortcut-grid">
         <div class="shortcut-card">
@@ -1839,11 +1931,11 @@
   (function(){
     const translations = {
       zh: {
-        appTitle:"皮卡丘的音乐站",
+        appTitle:"JKK的小曲库",
         authorLabel:"作者：Zhenchao Jin + GPT 5.1",
         shortcutHint:"快捷键：Space 播放/暂停 · ←/→ 跳转 · ↑/↓ 音量 · N/P 切歌 · F 收藏 · L 切换歌词效果",
         shortcutPanelTitle:"快捷键说明",
-        shortcutPanelDesc:"使用键盘可以更加方便地控制皮卡丘的音乐站：",
+        shortcutPanelDesc:"使用键盘可以更加方便地控制 JKK的小曲库：",
         shortcutPlayPause:"播放 / 暂停",
         shortcutSeek:"快退 / 快进 5 秒",
         shortcutVolume:"音量加 / 减",
@@ -1923,7 +2015,7 @@
         modalCancel:"取消"
       },
       en: {
-        appTitle:"Pikachu Music Station",
+        appTitle:"JKK Music Library",
         authorLabel:"Author: Zhenchao Jin + GPT 5.1",
         shortcutHint:"Shortcuts: Space Play/Pause · ←/→ Seek · ↑/↓ Volume · N/P Track · F Fav · L Lyrics FX",
         shortcutPanelTitle:"Keyboard Shortcuts",
@@ -3147,8 +3239,9 @@
       if(!track)return;
       state.currentTrack=track;
       state.playContext=context||state.playContext;
-      // 移动端：从搜索/歌单点歌后自动回到播放主视图
+      // 移动端：从搜索/歌单点歌后自动回到播放主视图，并显示封面页
       if(typeof setMobileView==='function' && mobileView!=='player')setMobileView('player');
+      if(typeof window._mobileStageToCover==='function')window._mobileStageToCover();
 
       const applyUI=()=>{
         dom.trackTitle.textContent=track.title||'';
@@ -3320,6 +3413,44 @@
       const tr=state.currentTrack;
       if(!tr||!tr.audioUrl){showToast(t('toastDownloadNotReady'));return;}
       window.open(tr.audioUrl,'_blank');
+    }
+
+    function openAddToPlaylistModal(){
+      const modal=document.getElementById('add-playlist-modal');
+      const wrap=document.getElementById('add-playlist-options');
+      if(!modal||!wrap)return;
+      const track=state.currentTrack;
+      if(!track){showToast(t('toastNoCurrentTrack'));return;}
+      wrap.innerHTML='';
+      if(!state.playlists.length){
+        wrap.innerHTML='<div class="add-playlist-empty">还没有歌单，请先在歌单页新建一个</div>';
+      }else{
+        state.playlists.forEach(pl=>{
+          const included=(pl.tracks||[]).some(tk=>tk.uid===track.uid);
+          const opt=document.createElement('div');
+          opt.className='add-playlist-option'+(included?' included':'');
+          const name=document.createElement('span');
+          name.textContent=pl.name||'未命名歌单';
+          const cnt=document.createElement('span');
+          cnt.className='pl-count';
+          cnt.textContent=(included?'✓ 已包含 · ':'')+((pl.tracks||[]).length)+' 首';
+          opt.appendChild(name);opt.appendChild(cnt);
+          opt.addEventListener('click',()=>{
+            if(!included){
+              pl.tracks.push(track);
+              saveLibraryToStorage();
+              renderPlaylistOptions();
+              renderPlaylistList();
+              showToast(t('toastAddedToPlaylist'));
+            }else{
+              showToast(t('toastAlreadyInList'));
+            }
+            modal.classList.remove('show');
+          });
+          wrap.appendChild(opt);
+        });
+      }
+      modal.classList.add('show');
     }
 
     function addCurrentToPlaylist(){
@@ -3808,6 +3939,15 @@
       dom.nextBtn.addEventListener('click',()=>playNext('next'));
       dom.favBtn.addEventListener('click',toggleFavoriteCurrent);
       dom.downloadBtn.addEventListener('click',handleDownloadCurrent);
+      // 加入歌单按钮：弹窗选择歌单
+      const addPlBtn=$('add-playlist-btn');
+      if(addPlBtn)addPlBtn.addEventListener('click',openAddToPlaylistModal);
+      const addPlClose=$('add-playlist-close');
+      if(addPlClose)addPlClose.addEventListener('click',()=>$('add-playlist-modal').classList.remove('show'));
+      const addPlCancel=$('add-playlist-cancel');
+      if(addPlCancel)addPlCancel.addEventListener('click',()=>$('add-playlist-modal').classList.remove('show'));
+      const addPlModal=$('add-playlist-modal');
+      if(addPlModal)addPlModal.addEventListener('click',e=>{if(e.target===addPlModal)addPlModal.classList.remove('show');});
 
       dom.volumeSlider.addEventListener('input',()=>{
         dom.audio.volume=parseFloat(dom.volumeSlider.value);
@@ -3954,15 +4094,20 @@
     let mobileView='player';
 
     function setMobileView(view){
-      if(!['player','search','playlist'].includes(view))return;
+      if(!['player','playlist'].includes(view))return;
       mobileView=view;
       const layout=document.querySelector('.layout');
       if(layout)layout.dataset.view=view;
+      const app=document.querySelector('.app');
+      if(app)app.dataset.view=view;
+      // 头像+名称（header）只在播放页显示
+      const header=document.querySelector('.app > header');
+      if(header)header.style.display=(view==='player')?'':'none';
       const sub=document.getElementById('mobile-subheader');
       const subtitle=document.getElementById('mobile-subtitle');
       if(sub){
         sub.classList.toggle('show',view!=='player');
-        if(subtitle)subtitle.textContent=view==='search'?'搜索':(view==='playlist'?'歌单':'');
+        if(subtitle)subtitle.textContent=view==='playlist'?'歌单':'';
       }
       document.querySelectorAll('.mobile-tab').forEach(t=>{
         t.classList.toggle('active',t.dataset.view===view);
@@ -3973,6 +4118,8 @@
     function setupMobileUI(){
       const layout=document.querySelector('.layout');
       if(layout)layout.dataset.view='player';
+      const app=document.querySelector('.app');
+      if(app)app.dataset.view='player';
 
       document.querySelectorAll('.mobile-tab').forEach(tab=>{
         tab.addEventListener('click',()=>setMobileView(tab.dataset.view));
@@ -4049,6 +4196,30 @@
       window._mobileOpenLyrics=openSheet;
       window._mobileCloseLyrics=closeSheet;
 
+      // 封面/歌词滑动切换
+      const stage=document.getElementById('player-stage');
+      const dots=document.querySelectorAll('#stage-dots .stage-dot');
+      const updateStageDots=(idx)=>{dots.forEach((d,i)=>d.classList.toggle('active',i===idx));};
+      if(stage){
+        let stageScrollTimer=null;
+        stage.addEventListener('scroll',()=>{
+          const idx=Math.round(stage.scrollLeft/stage.clientWidth);
+          updateStageDots(idx);
+        },{passive:true});
+        dots.forEach((d,i)=>{
+          d.style.cursor='pointer';
+          d.addEventListener('click',()=>{
+            stage.scrollTo({left:i*stage.clientWidth,behavior:'smooth'});
+            updateStageDots(i);
+          });
+        });
+        // 播放新歌时回封面页
+        window._mobileStageToCover=()=>{
+          stage.scrollTo({left:0,behavior:'smooth'});
+          updateStageDots(0);
+        };
+      }
+
       // 播放页内置搜索：复用现有搜索逻辑，结果渲染到浮层
       const mInput=document.getElementById('mobile-search-input');
       const mBtn=document.getElementById('mobile-search-btn');
@@ -4074,8 +4245,9 @@
         }
         if(mInput)mInput.blur();
       };
+      // 无搜索按钮，仅回车触发；mBtn 保留兼容但已隐藏
       if(mBtn)mBtn.addEventListener('click',runMobileSearch);
-      if(mInput)mInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();runMobileSearch();}});
+      if(mInput)mInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();mInput.blur();runMobileSearch();}});
       if(resultClose)resultClose.addEventListener('click',()=>{
         if(resultSheet){resultSheet.classList.remove('open');resultSheet.setAttribute('aria-hidden','true');}
       });
