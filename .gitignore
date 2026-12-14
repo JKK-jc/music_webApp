@@ -1,3 +1,7 @@
+# 本地开发临时文件（不部署）
+_testsite/
+syntax_check.tmp.js
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
