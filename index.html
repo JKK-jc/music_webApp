@@ -928,29 +928,30 @@
     .playmode-row {
       display:flex;
       align-items:center;
-      gap:4px;
+      gap:8px;
       flex-shrink:0;
+      padding-left:8px;
     }
     .playmode-btn {
-      border:1px solid rgba(255,255,255,0.12);
+      border:1px solid rgba(255,255,255,0.14);
       border-radius:12px;
-      width:36px; height:36px;
+      width:44px; height:44px;
       display:flex;
       align-items:center;
       justify-content:center;
-      font-size:14px;
-      background:rgba(0,0,0,0.35);
+      font-size:16px;
+      background:rgba(10,12,32,0.9);
       color:var(--text-sub);
       cursor:pointer;
-      transition:transform .15s,background .2s,color .2s;
+      transition:transform .15s,background .2s,color .2s,border-color .2s;
     }
-    .playmode-btn svg{width:20px;height:20px;display:block;}
+    .playmode-btn svg{width:26px;height:26px;display:block;}
     .playmode-btn:active{transform:scale(0.92);}
     .playmode-btn.active {
-      background:radial-gradient(circle at 30% 0, rgba(255,255,255,0.25), var(--accent-strong));
-      color:#231b08;
-      border-color:rgba(245,200,76,0.7);
-      box-shadow:0 0 12px rgba(245,200,76,0.7);
+      background:rgba(245,200,76,0.16);
+      color:var(--accent-strong);
+      border-color:var(--accent-strong);
+      box-shadow:0 0 12px rgba(245,200,76,0.35);
     }
 
     .playlist-list {
@@ -1493,6 +1494,31 @@
       .btn{min-height:44px;}
       .btn-icon{width:44px;height:44px;}
 
+      /* 自建歌单页工具栏：整齐的两行布局，统一间距与按钮尺寸 */
+      .playlist-bar{gap:10px;padding:10px 0 12px;}
+      .playlist-top-row{padding-bottom:2px;}
+      .playlist-info{font-size:13px;color:var(--text-main);font-weight:600;}
+      .playmode-row{gap:10px;padding-left:0;}
+      .playlist-select-row{gap:10px;}
+      .playlist-select-tools{gap:10px;}
+      .playlist-select-tools select{
+        flex:1 1 100%;
+        min-height:46px;padding:0 14px;font-size:14px;
+        border-radius:12px;
+      }
+      .playlist-file-actions{gap:8px;display:grid;grid-template-columns:repeat(3,1fr);}
+      .playlist-file-actions .btn{
+        min-height:44px;padding:0 6px;font-size:13px;
+        border-radius:12px;
+      }
+      #add-current-btn{border-radius:12px;font-size:22px;flex:0 0 46px;width:46px;}
+      #delete-playlist-btn{border-radius:12px;font-size:13px;flex:0 0 auto;padding:0 14px;}
+      .track-actions{gap:8px;}
+      .track-actions .btn-icon{width:40px;height:40px;}
+      .track-item{padding:10px 10px;margin-bottom:8px;gap:10px;}
+      .track-meta-title{font-size:14px;}
+      .track-meta-sub{font-size:11px;}
+
       /* 底部 Tab 导航 */
       .mobile-tabbar{
         position:fixed;
@@ -1776,9 +1802,9 @@
             <div class="playlist-top-row">
               <span id="playlist-info" class="playlist-info"></span>
               <div class="playmode-row">
-                <button class="playmode-btn active ripple-target" data-mode="list" title="列表循环"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></button>
-                <button class="playmode-btn ripple-target" data-mode="single" title="单曲循环"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H8"/><text x="10" y="20" font-size="9" fill="currentColor" stroke="none" font-weight="700">1</text></svg></button>
-                <button class="playmode-btn ripple-target" data-mode="shuffle" title="随机播放"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg></button>
+                <button class="playmode-btn active ripple-target" data-mode="list" title="列表循环"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></button>
+                <button class="playmode-btn ripple-target" data-mode="single" title="单曲循环"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H11"/><path d="M11 15l-2 2 2 2" stroke-width="1.8"/></svg></button>
+                <button class="playmode-btn ripple-target" data-mode="shuffle" title="随机播放"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg></button>
               </div>
             </div>
             <div id="playlist-select-row" class="playlist-select-row" style="display:none;">
@@ -3409,10 +3435,40 @@
       renderPlaylistList();
     }
 
-    function handleDownloadCurrent(){
+    function guessAudioExt(url){
+      try{
+        const p=new URL(url).pathname.toLowerCase();
+        if(/\.flac$/.test(p))return 'flac';
+        if(/\.m4a$|\.aac$/.test(p))return 'm4a';
+        if(/\.ogg$/.test(p))return 'ogg';
+        if(/\.wav$/.test(p))return 'wav';
+      }catch(e){}
+      return 'mp3';
+    }
+    function safeFileName(name){
+      return (name||'music').replace(/[\\/:*?"<>|]/g,'_').slice(0,60);
+    }
+    async function handleDownloadCurrent(){
       const tr=state.currentTrack;
       if(!tr||!tr.audioUrl){showToast(t('toastDownloadNotReady'));return;}
-      window.open(tr.audioUrl,'_blank');
+      const ext=guessAudioExt(tr.audioUrl);
+      const fileName=`${safeFileName(tr.title||'music')}${tr.artist?'-'+safeFileName(tr.artist):''}.${ext}`;
+      showToast('正在准备下载…');
+      try{
+        // 优先尝试 fetch 成 blob 强制下载（需音源 CDN 允许跨域）
+        const res=await fetch(tr.audioUrl,{mode:'cors'});
+        if(!res.ok)throw new Error('fetch failed');
+        const blob=await res.blob();
+        const url=URL.createObjectURL(blob);
+        const a=document.createElement('a');
+        a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),30000);
+        showToast('已开始下载：'+fileName);
+      }catch(e){
+        // 音源 CDN 通常禁止跨域 fetch，退回新标签打开由用户自行保存
+        window.open(tr.audioUrl,'_blank');
+        showToast('音源限制，已在新标签打开，可长按/右键保存（格式可能为 '+ext.toUpperCase()+'）');
+      }
     }
 
     function openAddToPlaylistModal(){
