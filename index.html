@@ -313,12 +313,13 @@
 
     .input {
       flex: 1;
-      padding: 7px 10px;
+      padding: 9px 10px;
       border-radius: 999px;
       border: 1px solid rgba(255,255,255,0.18);
       background: rgba(5,7,20,0.8);
       color: var(--text-main);
-      font-size: 13px;
+      /* ≥16px 防止 iOS Safari 聚焦时自动放大页面 */
+      font-size: 16px;
       outline: none;
     }
     .input:focus {
@@ -415,8 +416,9 @@
       border-radius: 999px;
       border: 1px solid rgba(255,255,255,0.18);
       color: var(--text-main);
-      padding: 3px 8px;
-      font-size: 11px;
+      padding: 5px 10px;
+      /* ≥16px 防止 iOS 聚焦放大 */
+      font-size: 16px;
       outline: none;
     }
 
@@ -1015,11 +1017,11 @@
       flex:1;
       min-width:0;
       background:rgba(5,7,24,0.8);
-      border-radius:999px;
+      border-radius:10px;
       border:1px solid rgba(255,255,255,0.2);
       color:var(--text-main);
-      padding:3px 8px;
-      font-size:11px;
+      padding:8px 10px;
+      font-size:16px;
       outline:none;
     }
     .playlist-file-actions .btn {
@@ -1342,12 +1344,13 @@
 
     .modal input {
       width:100%;
-      padding:7px 10px;
-      border-radius:999px;
+      padding:12px 14px;
+      border-radius:12px;
       border:1px solid rgba(255,255,255,0.22);
       background:rgba(4,6,20,0.96);
       color:var(--text-main);
-      font-size:12px;
+      /* ≥16px 防止 iOS 聚焦放大；加高输入框 */
+      font-size:16px;
       outline:none;
       margin-bottom:10px;
     }
@@ -1722,22 +1725,22 @@
         border-radius:999px;background:linear-gradient(135deg,#ffd86b,#f5a623);
         color:#231b08;font-weight:700;border:none;
       }
-      /* tab 加大：窄屏隐藏标题文字只留图标 */
-      .playlist-panel .panel-header{gap:8px;}
-      .playlist-panel .panel-title{flex-shrink:0;}
-      .playlist-panel .panel-title span:not(.icon){display:none;}
-      .playlist-tabs{flex:1;padding:4px;font-size:14px;}
-      .playlist-tab{flex:1;padding:10px 8px;font-size:14px;white-space:nowrap;}
-      /* 播放模式独立一行，标签化 */
-      .playmode-row{gap:8px;padding-left:0;flex-wrap:wrap;}
+      /* tab 加大占满一行：去掉前置图标与标题，选中文字居中 */
+      .playlist-panel .panel-header{gap:0;}
+      .playlist-panel .panel-title{display:none;}
+      .playlist-tabs{flex:1;display:flex;padding:4px;font-size:14px;}
+      .playlist-tab{flex:1;padding:10px 4px;font-size:14px;white-space:nowrap;text-align:center;justify-content:center;display:flex;align-items:center;}
+      /* 播放模式独立一行，三个平分不换行 */
+      .playmode-row{gap:8px;padding-left:0;flex-wrap:nowrap;}
       .playmode-btn{
-        width:auto;height:32px;padding:0 12px;border-radius:999px;gap:5px;
-        font-size:12px;background:rgba(10,12,32,0.9);
+        flex:1 1 0;min-width:0;width:auto;height:34px;padding:0 6px;
+        border-radius:999px;gap:4px;font-size:12px;
+        background:rgba(10,12,32,0.9);white-space:nowrap;
       }
       .playmode-btn::after{
-        content:attr(title);font-size:12px;color:inherit;
+        content:attr(title);font-size:12px;color:inherit;white-space:nowrap;
       }
-      .playmode-btn svg{width:16px;height:16px;}
+      .playmode-btn svg{width:16px;height:16px;flex-shrink:0;}
       /* 底部歌单管理条：固定在列表下方，不随列表滚动 */
       .playlist-select-row{
         order:2;
@@ -1748,17 +1751,25 @@
         flex-wrap:wrap;
       }
       .playlist-select-row select{
-        flex:1 1 100%;min-height:40px;padding:0 12px;font-size:13px;
-        border-radius:10px;
+        flex:1 1 100%;min-height:44px;padding:0 36px 0 14px;font-size:16px;
+        border-radius:12px;
+        appearance:none;-webkit-appearance:none;
+        background-color:rgba(10,14,34,0.92);
+        background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffd86b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>");
+        background-repeat:no-repeat;background-position:right 12px center;background-size:18px;
+        border:1px solid rgba(255,255,255,0.16);
+        color:var(--text-main);
       }
+      .playlist-select-row select option{background:#0c1024;color:var(--text-main);font-size:16px;}
       .playlist-file-actions{
         display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%;
       }
       .playlist-file-actions .btn{
-        min-height:42px;padding:0 4px;font-size:12px;border-radius:10px;
+        min-height:42px;padding:0 3px;font-size:12px;border-radius:10px;
+        white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
       }
-      #add-current-btn{border-radius:10px;font-size:12px;flex:none;width:auto;padding:0 4px;}
-      #delete-playlist-btn{border-radius:10px;font-size:12px;flex:none;padding:0 4px;}
+      #add-current-btn{border-radius:10px;font-size:11px;flex:none;width:auto;padding:0 3px;white-space:nowrap;}
+      #delete-playlist-btn{border-radius:10px;font-size:12px;flex:none;padding:0 3px;white-space:nowrap;}
       .track-actions{gap:8px;}
       .track-actions .btn-icon{width:40px;height:40px;}
       .track-item{padding:10px 10px;margin-bottom:8px;gap:10px;}
