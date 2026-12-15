@@ -1365,6 +1365,13 @@
       .mobile-result-info .a{font-size:12px;color:var(--text-sub);margin-top:3px;}
       .mobile-result-src{font-size:11px;color:var(--accent-strong);border:1px solid rgba(245,200,76,0.4);border-radius:999px;padding:3px 8px;flex-shrink:0;}
       .mobile-result-empty{padding:40px 10px;text-align:center;color:var(--text-sub);font-size:14px;}
+      .mobile-result-more{
+        min-height:48px;margin:6px 0 10px;border-radius:14px;
+        border:1px solid rgba(245,200,76,0.5);
+        background:rgba(245,200,76,0.1);color:var(--accent-strong);
+        font-size:15px;font-weight:600;cursor:pointer;
+      }
+      .mobile-result-more:disabled{opacity:.45;cursor:default;border-color:rgba(255,255,255,0.12);color:var(--text-sub);background:transparent;}
 
       /* 关键：layout 改为堆叠但由 JS 控制单视图显示 */
       .layout{
@@ -1482,6 +1489,44 @@
       .player-panel .lyrics-line{font-size:16px;line-height:1.6;opacity:.4;transition:opacity .2s,transform .2s;white-space:nowrap;}
       .player-panel .lyrics-line.active{opacity:1;transform:scale(1.05);color:var(--accent-strong);}
 
+      /* 歌词沉浸模式：滑到歌词页时，歌词撑满，仅保留悬浮三按钮 */
+      .player-panel.lyrics-immersive .panel-header,
+      .player-panel.lyrics-immersive .stage-dots,
+      .player-panel.lyrics-immersive .track-title-row,
+      .player-panel.lyrics-immersive .progress-row{display:none !important;}
+      .player-panel.lyrics-immersive .player-top{flex:1;min-height:0;margin-top:0;gap:0;}
+      .player-panel.lyrics-immersive .player-stage{height:100%;flex:1;border-radius:16px;}
+      .player-panel.lyrics-immersive .stage-lyrics .lyrics-container{
+        height:100%;border-radius:16px;
+        background:radial-gradient(circle at 50% 30%, rgba(80,60,160,0.18), transparent 70%),rgba(5,7,22,0.55);
+      }
+      .player-panel.lyrics-immersive .stage-lyrics .lyrics-inner{padding:18px 12px 84px;gap:14px;}
+      .player-panel.lyrics-immersive .stage-lyrics .lyrics-line{font-size:19px;line-height:1.7;}
+      .player-panel.lyrics-immersive .stage-lyrics .lyrics-line.active{font-size:21px;}
+      /* player-main 脱离文档流，让歌词占满；透传点击给歌词，仅按钮可点 */
+      .player-panel.lyrics-immersive .player-main{
+        position:absolute;left:0;right:0;bottom:14px;
+        width:auto;pointer-events:none;z-index:5;
+      }
+      .player-panel.lyrics-immersive .player-controls{margin:0;}
+      .player-panel.lyrics-immersive .control-row{margin:0;}
+      .player-panel.lyrics-immersive .control-main{
+        pointer-events:auto;
+        justify-content:center;gap:44px;
+        padding:10px 26px;margin:0 auto;width:max-content;max-width:90%;
+        border-radius:999px;
+        background:rgba(8,10,26,0.72);
+        backdrop-filter:blur(12px);
+        border:1px solid rgba(255,255,255,0.14);
+        box-shadow:0 10px 30px rgba(0,0,0,0.85);
+      }
+      .player-panel.lyrics-immersive .control-main .btn{
+        width:52px;height:52px;font-size:23px;
+      }
+      .player-panel.lyrics-immersive .control-main .play-btn{
+        width:64px;height:64px;font-size:28px;
+      }
+
       /* 搜索页 / 歌单页：占满可用高度，内部滚动 */
       .search-panel,.playlist-panel{
         min-height:calc(100dvh - 230px);
@@ -1495,7 +1540,12 @@
       .btn-icon{width:44px;height:44px;}
 
       /* 自建歌单页工具栏：整齐的两行布局，统一间距与按钮尺寸 */
-      .playlist-bar{gap:10px;padding:10px 0 12px;}
+      .playlist-bar{
+        gap:10px;padding:12px;margin:0 6px 10px;
+        border-radius:16px;
+        background:rgba(5,7,22,0.55);
+        border:1px solid rgba(255,255,255,0.08);
+      }
       .playlist-top-row{padding-bottom:2px;}
       .playlist-info{font-size:13px;color:var(--text-main);font-weight:600;}
       .playmode-row{gap:10px;padding-left:0;}
@@ -2148,14 +2198,15 @@
     // 在用户手势内解锁音频自动播放权限（用一个静音短音频）
     let audioUnlocked=false;
     function unlockAudioInGesture(){
-      if(audioUnlocked)return;
       try{
         const AC=window.AudioContext||window.webkitAudioContext;
         if(AC){const ac=new AC();if(ac.state==='suspended')ac.resume().catch(()=>{});}
+        // 每次用户手势都刷新解锁窗口：用静音音频立即占用播放权限
+        // 保留引用一小段时间，避免被 GC 提前回收导致解锁失效
         const s=new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=');
         s.volume=0;
         const p=s.play();
-        if(p&&p.then)p.then(()=>{audioUnlocked=true;}).catch(()=>{});
+        if(p&&p.then)p.then(()=>{audioUnlocked=true;setTimeout(()=>{try{s.pause();}catch(e){}},4000);}).catch(()=>{});
       }catch(e){}
     }
 
@@ -3206,10 +3257,20 @@
         // 强制重新解析详情，刷新可能已过期的 vkey 直链
         track.detailsLoaded=false;
         track.audioUrl=null;
+        const myGen=playGeneration;
         await ensureTrackDetails(track);
+        if(myGen!==playGeneration || state.currentTrack!==track)return; // 切歌了，放弃恢复
         if(!track.audioUrl){showToast('恢复失败，请重新点歌');return;}
         dom.audio.src=track.audioUrl;
-        await dom.audio.play();
+        try{
+          dom.audio.muted=true;
+          await dom.audio.play();
+          dom.audio.muted=state.muted;
+        }catch(e){
+          dom.audio.muted=state.muted;
+          await dom.audio.play();
+        }
+        if(myGen!==playGeneration)return;
         setupMediaSession(track);
         showToast('已恢复播放');
       }catch(e){
@@ -3234,9 +3295,12 @@
       });
       // 音频加载失败或长时间卡顿，重新解析直链
       dom.audio.addEventListener('error',()=>{
-        if(state.currentTrack && !recovering){
-          recoverCurrentTrack('media-error');
-        }
+        // 切歌时中断旧请求也可能触发 error，延迟确认，避免误恢复、重复起播
+        setTimeout(()=>{
+          if(state.currentTrack && !recovering && dom.audio.error && dom.audio.networkState===HTMLMediaElement.NETWORK_NO_SOURCE){
+            recoverCurrentTrack('media-error');
+          }
+        },900);
       });
       dom.audio.addEventListener('stalled',()=>{
         if(!state.currentTrack || recovering || dom.audio.paused) return;
@@ -3261,8 +3325,19 @@
       dom.favBtn.classList.toggle('btn-fav-active',active);
     }
 
+    // 播放令牌：每次切歌递增，过期的异步流程（详情解析/恢复）全部作废，避免多首歌并发播放
+    let playGeneration=0;
+    function invalidatePlayback(){
+      playGeneration++;
+      try{dom.audio.pause();dom.audio.currentTime=0;}catch(e){}
+    }
+
     async function playTrack(track,context){
       if(!track)return;
+      const myGen=++playGeneration;
+      const isStale=()=>myGen!==playGeneration;
+      // 切歌：先停掉当前音频，避免与上一首叠加播放
+      try{dom.audio.pause();dom.audio.currentTime=0;}catch(e){}
       state.currentTrack=track;
       state.playContext=context||state.playContext;
       // 移动端：从搜索/歌单点歌后自动回到播放主视图，并显示封面页
@@ -3314,31 +3389,34 @@
 
       try{
         await ensureTrackDetails(track);
+        if(isStale())return; // 用户已切到别的歌，放弃本次播放
         applyUI();
         state.lyricLines = track.lrc ? parseLRC(track.lrc) : [];
         renderLyrics();
         if(!track.audioUrl){showToast(t('toastPlayError'));dom.playerStatus.textContent=t('playerStatusIdle');return;}
         dom.audio.src=track.audioUrl;
         dom.audio.load();
-        // 先静音播放（自动播放策略对静音宽松），成功后再恢复音量
-        const wasMuted=dom.audio.muted;
+        // 先静音播放（自动播放策略对静音宽松），成功后再按用户静音状态恢复
         try{
           dom.audio.muted=true;
           await dom.audio.play();
-          dom.audio.muted=wasMuted || state.muted;
+          if(isStale())return;
+          dom.audio.muted=!!state.muted;
         }catch(e1){
-          dom.audio.muted=wasMuted;
+          dom.audio.muted=!!state.muted;
           if(e1 && e1.name==='NotAllowedError') throw e1;
           await dom.audio.play();
+          if(isStale())return;
         }
+        if(isStale())return;
         state.isPlaying=true;
         setPlayIcon(true);
         dom.playerStatus.textContent=t('playerStatusPlaying');
         setupMediaSession(track);
       }catch(e){
+        if(isStale())return;
         console.error(e);
         if(e && e.name==='NotAllowedError'){
-          // 兜底：显示一个醒目的继续播放按钮
           showToast('点一下播放按钮继续');
           setPlayIcon(false);
         }else{
@@ -4255,24 +4333,32 @@
       // 封面/歌词滑动切换
       const stage=document.getElementById('player-stage');
       const dots=document.querySelectorAll('#stage-dots .stage-dot');
-      const updateStageDots=(idx)=>{dots.forEach((d,i)=>d.classList.toggle('active',i===idx));};
+      const playerPanel=document.querySelector('.player-panel');
+      const applyStageMode=(idx)=>{
+        dots.forEach((d,i)=>d.classList.toggle('active',i===idx));
+        if(playerPanel)playerPanel.classList.toggle('lyrics-immersive',idx===1);
+        if(idx===1){
+          // 进入歌词页：重新定位高亮，滚动到当前歌词
+          setTimeout(()=>{if(typeof mobileHighlightLyrics==='function')mobileHighlightLyrics(dom.audio.currentTime||0);},120);
+        }
+      };
       if(stage){
         let stageScrollTimer=null;
         stage.addEventListener('scroll',()=>{
           const idx=Math.round(stage.scrollLeft/stage.clientWidth);
-          updateStageDots(idx);
+          applyStageMode(idx);
         },{passive:true});
         dots.forEach((d,i)=>{
           d.style.cursor='pointer';
           d.addEventListener('click',()=>{
             stage.scrollTo({left:i*stage.clientWidth,behavior:'smooth'});
-            updateStageDots(i);
+            applyStageMode(i);
           });
         });
         // 播放新歌时回封面页
         window._mobileStageToCover=()=>{
           stage.scrollTo({left:0,behavior:'smooth'});
-          updateStageDots(0);
+          applyStageMode(0);
         };
       }
 
@@ -4320,7 +4406,7 @@
     function renderMobileResults(){
       const list=document.getElementById('mobile-result-list');
       if(!list)return;
-      const tracks=state.searchResults||[];
+      const tracks=typeof getInterleavedSearchList==='function'?getInterleavedSearchList():(state.searchResults||[]);
       if(!tracks.length){list.innerHTML='<div class="mobile-result-empty">没有找到歌曲</div>';return;}
       list.innerHTML='';
       tracks.forEach((tr,i)=>{
@@ -4346,6 +4432,20 @@
         });
         list.appendChild(item);
       });
+      // 加载更多：扩大每个音源的返回数量
+      const more=document.createElement('button');
+      more.className='mobile-result-more';
+      more.textContent=state.noMoreResults?'没有更多了':'加载更多';
+      more.disabled=!!state.noMoreResults;
+      more.addEventListener('click',async()=>{
+        if(state.searchInProgress||state.noMoreResults)return;
+        more.textContent='加载中…';more.disabled=true;
+        const before=state.searchResults.length;
+        await requestMoreResults();
+        renderMobileResults();
+        if(state.searchResults.length===before)showToast(t('toastNoMore'));
+      });
+      list.appendChild(more);
     }
 
     function renderLyricsMobile(){
