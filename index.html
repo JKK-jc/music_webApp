@@ -1069,7 +1069,7 @@
 
     .track-item {
       display:grid;
-      grid-template-columns:auto 1fr auto;
+      grid-template-columns:auto minmax(0,1fr) auto;
       gap:6px;
       align-items:center;
       padding:6px 8px;
@@ -4240,6 +4240,7 @@
         index.className='track-index'; index.textContent=idx+1;
 
         const meta=document.createElement('div');
+        meta.className='track-meta'; // 关键：应用 min-width:0，避免长歌名撑宽 grid 列挤出按钮
         const title=document.createElement('div');
         title.className='track-meta-title'; title.textContent=track.title||'Unknown';
         const sub=document.createElement('div');
@@ -4779,8 +4780,7 @@
             if(state.playlists.length&&!state.playContext.playlistId)state.playContext.playlistId=state.playlists[0].id;
           }
           renderPlaylistList();
-          const list=getActiveList();
-          if(!state.currentTrack && list.length) playFromList(state.playContext.type,0,state.playContext.playlistId);
+          // 仅切换视图，不自动播放；用户点「一键播放」或某首歌的播放按钮才播放
         });
       });
 
