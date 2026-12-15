@@ -3013,8 +3013,11 @@
     async function searchKuwo(kw, limit){
       const url=`https://oiapi.net/api/Kuwo?msg=${encodeURIComponent(kw)}&page=1&limit=${encodeURIComponent(limit)}`;
       let added=0;
+      // oiapi 首次请求偶发 5s+ 挂起，加超时保护，避免拖垮整个搜索（其它源先出结果）
+      const ctrl=new AbortController();
+      const timer=setTimeout(()=>ctrl.abort(),4500);
       try{
-        const res=await fetch(url);
+        const res=await fetch(url,{signal:ctrl.signal,cache:'no-store'});
         const json=await res.json();
         const data=Array.isArray(json?.data?.items) ? json.data.items
                    : (Array.isArray(json?.data) ? json.data : []);
@@ -3054,8 +3057,8 @@
           added++;
         });
       }catch(e){
-        console.error('kuwo search (OIAPI)',e);
-      }
+        console.warn('kuwo search (OIAPI) 超时或失败，已跳过',e);
+      }finally{clearTimeout(timer);}
       return added;
     }
 
@@ -3208,6 +3211,8 @@
       dom.searchCount.textContent=state.searchResults.length.toString();
       renderMiniSearchList();
       renderPlaylistList();
+      // 搜索结果出来后，后台并发预取前几首的链接/歌词，点歌秒播（不阻塞界面）
+      if(added>0)prefetchSearchResults();
       // 移动端浏览器禁止非用户手势触发的有声播放，搜索后不自动播放，由用户点歌开始
       if(!reset){
         if(added===0){state.noMoreResults=true;showToast(t('toastNoMore'));}
@@ -3348,9 +3353,22 @@
     }
     }
 
-    async function fetchKuwoDetails(track){
+    async function fetchKuwoDetails(track,light){
       // oiapi 的播放直链是 http 且已失效(410)，改用 apicx 的 kuwo_music 取 https 可用直链
       // 注意：apicx 用「歌名+歌手」常查不到，纯歌名命中率最高；做多候选依次尝试
+      // light=true（预取）：只查最优候选，减少并发请求量
+      if(light && track.detailKeyword){
+        try{
+          const api=`https://apicx.asia/api/kuwo_music?msg=${encodeURIComponent(track.detailKeyword)}&n=1&br=320&token=${encodeURIComponent(JOOX_TOKEN)}`;
+          const c=new AbortController();const tm=setTimeout(()=>c.abort(),6000);
+          let res,j;
+          try{res=await fetch(api,{signal:c.signal,cache:'no-store'});j=await res.json();}
+          finally{clearTimeout(tm);}
+          if(j && j.code===200 && j.data && j.data.play_url) applyKuwoDetail(track,j.data);
+          else throw new Error('light kuwo no url');
+          return;
+        }catch(e){ /* 预取轻量失败：回退到完整查询 */ }
+      }
       const candidates=[];
       if(track.detailKeyword)candidates.push(track.detailKeyword);
       if(track.title)candidates.push(track.title);
@@ -3386,7 +3404,11 @@
         }
       }
       if(!d) throw new Error('kuwo apicx detail failed');
+      applyKuwoDetail(track,d);
+    }
 
+    // 把 apicx kuwo_music 的 data 应用到 track（预取轻量查询与完整查询共用）
+    function applyKuwoDetail(track,d){
       // apicx 歌词是 {raw:[{lineLyric,time}], formatted}，转成 LRC 文本
       let lrc=track.lrc||null;
       if(d.lyrics && Array.isArray(d.lyrics.raw) && d.lyrics.raw.length){
@@ -3499,13 +3521,19 @@
       }
     }
 
-    async function ensureTrackDetails(track,silent){
+    async function ensureTrackDetails(track,silent,light){
       if(track.detailsLoaded && track.audioUrl && (track.lrc || !track.lrcUrl)) return;
+      // 同一首歌的详情请求共享在途 Promise：预取与点歌并发时不重复请求，点歌直接复用预取结果
+      if(track._detailPromise) return track._detailPromise;
       if(!silent)dom.playerStatus.textContent=t('playerStatusLoading');
-      if(track.source==='netease') await fetchNeteaseDetails(track);
-      else if(track.source==='kuwo') await fetchKuwoDetails(track);
-      else if(track.source==='joox') await fetchJooxDetails(track);
-      else await fetchQQDetails(track);
+      const p=(async()=>{
+        if(track.source==='netease') await fetchNeteaseDetails(track);
+        else if(track.source==='kuwo') await fetchKuwoDetails(track,light);
+        else if(track.source==='joox') await fetchJooxDetails(track);
+        else await fetchQQDetails(track);
+      })();
+      track._detailPromise=p;
+      try{await p;}finally{track._detailPromise=null;}
     }
 
     // ===================== 歌词处理 =====================
@@ -3974,6 +4002,25 @@
 
     // 预取下一首详情并缓存 audioUrl/lrc，使连播时 ensureTrackDetails 立即返回
     let prefetchToken=0;
+    // 搜索完成后并发预取前若干首的播放链接/歌词，命中缓存即可秒播。
+    // 只取列表前 N 首，避免打爆 API；带 token 防竞态（新搜索/切歌会作废旧预取）。
+    const PREFETCH_SEARCH_COUNT=6;
+    function prefetchSearchResults(){
+      let list=[];
+      try{list=getInterleavedSearchList();}catch(e){list=[];}
+      if(!list.length)list=(state.searchResults||[]).slice();
+      if(!list.length)return;
+      const targets=list.filter(t=>t && !(t.detailsLoaded && t.audioUrl)).slice(0,PREFETCH_SEARCH_COUNT);
+      if(!targets.length)return;
+      const token=++prefetchToken;
+      // 并发预取，静默失败；不 await，不阻塞搜索结果展示
+      targets.forEach(t=>{
+        ensureTrackDetails(t,true,true).then(()=>{ // light：酷我只查最优候选，降低请求量
+          if(token!==prefetchToken)return; // 已发起新搜索，放弃旧预取结果写回
+        }).catch(()=>{});
+      });
+    }
+
     async function prefetchNextTrack(){
       const list=getActiveList();
       if(!list.length || !state.currentTrack)return;
