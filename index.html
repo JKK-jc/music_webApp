@@ -204,6 +204,7 @@
     }
 
     /* 布局修正：左右也参与分配宽度，不再挤出空白 */
+    .hot-panel{display:none;} /* 桌面端保持三栏布局，热歌榜仅在移动端 tab 显示 */
     .layout {
       flex: 1;
       display: grid;
@@ -988,11 +989,16 @@
       text-align:right;
       color:var(--text-sub);
     }
+    .track-meta {
+      min-width:0;
+      overflow:hidden;
+    }
     .track-meta-title {
       font-size:12px;
       white-space:nowrap;
       overflow:hidden;
       text-overflow:ellipsis;
+      max-width:100%;
     }
     .track-meta-sub {
       display:flex;
@@ -1001,12 +1007,47 @@
       font-size:10px;
       color:var(--text-sub);
       margin-top:2px;
+      min-width:0;
+      overflow:hidden;
     }
+    .track-meta-sub > span:first-child{
+      min-width:0;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+    }
+    .track-meta-sub > span:last-child{flex-shrink:0;}
     .track-actions {
       display:flex;
       gap:4px;
       justify-content:flex-end;
+      flex-shrink:0;
     }
+    .playlist-load-more{
+      display:block;width:100%;margin-top:10px;
+      min-height:46px;border-radius:12px;
+      font-size:14px;
+    }
+
+    /* 热歌榜 */
+    .hot-main{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;}
+    .hot-tabs{display:flex;gap:8px;flex-shrink:0;}
+    .hot-tab{
+      flex:1;min-height:38px;border-radius:999px;cursor:pointer;
+      border:1px solid rgba(255,255,255,0.14);
+      background:rgba(0,0,0,0.35);color:var(--text-sub);font-size:13px;
+    }
+    .hot-tab.active{
+      background:rgba(245,200,76,0.16);color:var(--accent-strong);
+      border-color:var(--accent-strong);font-weight:600;
+    }
+    .hot-status{font-size:11px;color:var(--text-sub);flex-shrink:0;}
+    .hot-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;}
+    .hot-refresh{min-height:44px;border-radius:12px;flex-shrink:0;}
+    .hot-list .hot-item{flex-shrink:0;min-height:62px;padding:10px 10px;}
+    .hot-rank{width:26px;text-align:center;font-size:13px;font-weight:700;color:var(--accent-strong);flex-shrink:0;}
+    .hot-rank.top{color:#ff6b6b;font-size:15px;}
+    .hot-item .vip-tag{font-size:10px;color:#ffb86b;border:1px solid rgba(255,184,107,0.4);border-radius:999px;padding:1px 6px;flex-shrink:0;}
     .track-actions .btn-icon {
       width:24px;
       height:24px;
@@ -1309,7 +1350,8 @@
         flex-wrap:wrap;
       }
       /* header 与 layout 同级：用 layout 的 data-view 控制 header 显示 */
-      .app:has(.layout[data-view="playlist"]) > header{display:none;}
+      .app:has(.layout[data-view="playlist"]) > header,
+      .app:has(.layout[data-view="hot"]) > header{display:none;}
       .pikachu-box{width:44px;height:44px;}
       .title-text h1{font-size:16px;}
       .title-text p{display:none;}
@@ -1383,6 +1425,7 @@
       .layout .panel{display:none;width:100%;}
       .layout[data-view="player"] .player-panel,
       .layout[data-view="search"] .search-panel,
+      .layout[data-view="hot"] .hot-panel,
       .layout[data-view="playlist"] .playlist-panel{display:flex;}
 
       /* 播放页主视图：一屏显示，无滚动 */
@@ -1500,7 +1543,7 @@
         height:100%;border-radius:16px;
         background:radial-gradient(circle at 50% 30%, rgba(80,60,160,0.18), transparent 70%),rgba(5,7,22,0.55);
       }
-      .player-panel.lyrics-immersive .stage-lyrics .lyrics-inner{padding:18px 12px 84px;gap:14px;}
+      .player-panel.lyrics-immersive .stage-lyrics .lyrics-inner{padding:18px 76px 24px 12px;gap:14px;}
       .player-panel.lyrics-immersive .stage-lyrics .lyrics-line{font-size:19px;line-height:1.7;}
       .player-panel.lyrics-immersive .stage-lyrics .lyrics-line.active{font-size:21px;}
       /* player-main 脱离文档流，让歌词占满；透传点击给歌词，仅按钮可点 */
@@ -1512,26 +1555,33 @@
       .player-panel.lyrics-immersive .control-row{margin:0;}
       .player-panel.lyrics-immersive .control-main{
         pointer-events:auto;
-        justify-content:center;gap:44px;
-        padding:10px 26px;margin:0 auto;width:max-content;max-width:90%;
+        flex-direction:column;
+        justify-content:center;align-items:center;gap:18px;
+        padding:12px 10px;margin:0;width:max-content;
         border-radius:999px;
-        background:rgba(8,10,26,0.72);
+        background:rgba(8,10,26,0.62);
         backdrop-filter:blur(12px);
         border:1px solid rgba(255,255,255,0.14);
         box-shadow:0 10px 30px rgba(0,0,0,0.85);
       }
+      .player-panel.lyrics-immersive .player-main{
+        left:auto;right:12px;bottom:auto;top:50%;
+        transform:translateY(-50%);width:auto;
+      }
       .player-panel.lyrics-immersive .control-main .btn{
-        width:52px;height:52px;font-size:23px;
+        width:48px;height:48px;font-size:22px;
       }
       .player-panel.lyrics-immersive .control-main .play-btn{
-        width:64px;height:64px;font-size:28px;
+        width:58px;height:58px;font-size:26px;
       }
 
       /* 搜索页 / 歌单页：占满可用高度，内部滚动 */
-      .search-panel,.playlist-panel{
-        min-height:calc(100dvh - 230px);
+      .search-panel,.playlist-panel,.hot-panel{
+        height:calc(100dvh - 178px);
+        min-height:0;
         padding:14px;
         border-radius:20px;
+        overflow:hidden;
       }
       .search-panel-content,.playlist-main{min-height:0;}
       .source-chip{padding:10px 12px;min-height:44px;}
@@ -1872,6 +1922,28 @@
             </div>
           </div>
           <div id="playlist-list" class="playlist-list"></div>
+          <button id="playlist-load-more" class="btn btn-secondary ripple-target playlist-load-more" style="display:none;">加载更多</button>
+        </div>
+      </section>
+
+      <!-- 热歌榜 -->
+      <section class="panel hot-panel ripple-target">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span class="icon">🔥</span>
+            <span>酷我热歌榜</span>
+          </div>
+          <span class="chip">抖音热歌 · 实时更新</span>
+        </div>
+        <div class="hot-main">
+          <div class="hot-tabs" id="hot-tabs">
+            <button class="hot-tab active" data-bang="158">抖音热歌</button>
+            <button class="hot-tab" data-bang="93">飙升榜</button>
+            <button class="hot-tab" data-bang="17">新歌榜</button>
+          </div>
+          <div id="hot-status" class="hot-status">正在加载榜单…</div>
+          <div id="hot-list" class="hot-list"></div>
+          <button id="hot-refresh" class="btn btn-secondary ripple-target hot-refresh">刷新榜单</button>
         </div>
       </section>
     </main>
@@ -1880,6 +1952,9 @@
     <nav class="mobile-tabbar" id="mobile-tabbar">
       <button class="mobile-tab active" data-view="player" aria-label="播放">
         <span class="mobile-tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="7" rx="2"/><rect x="17" y="14" width="4" height="7" rx="2"/></svg></span><span class="mobile-tab-label" data-i18n="tabPlayer">播放</span>
+      </button>
+      <button class="mobile-tab" data-view="hot" aria-label="热歌">
+        <span class="mobile-tab-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2s4 4 4 8a4 4 0 0 1-8 0c0-1 .3-2 .8-2.8C7.5 9 6 11 6 14a6 6 0 0 0 12 0c0-5-6-12-6-12z"/></svg></span><span class="mobile-tab-label">热歌</span>
       </button>
       <button class="mobile-tab" data-view="playlist" aria-label="歌单">
         <span class="mobile-tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span><span class="mobile-tab-label" data-i18n="tabCustomLists">歌单</span>
@@ -2980,13 +3055,35 @@
 
     async function fetchKuwoDetails(track){
       // oiapi 的播放直链是 http 且已失效(410)，改用 apicx 的 kuwo_music 取 https 可用直链
-      const q=[track.title,track.artist].filter(Boolean).join(' ').trim() || track.keyword || '';
-      const api=`https://apicx.asia/api/kuwo_music?msg=${encodeURIComponent(q)}&n=1&br=320&token=${encodeURIComponent(JOOX_TOKEN)}`;
-      const res=await fetch(api);
-      const j=await res.json();
-      if(!j || j.code!==200 || !j.data || !j.data.play_url) throw new Error('kuwo apicx detail failed');
+      // 注意：apicx 用「歌名+歌手」常查不到，纯歌名命中率最高；做多候选依次尝试
+      const candidates=[];
+      if(track.detailKeyword)candidates.push(track.detailKeyword);
+      if(track.title)candidates.push(track.title);
+      candidates.push([track.title,track.artist].filter(Boolean).join(' ').trim());
+      if(track.keyword)candidates.push(track.keyword);
+      const uniq=[...new Set(candidates.filter(Boolean))];
 
-      const d=j.data;
+      // 并行查询，哪个先拿到可用链接就用哪个（Promise.any 语义），缩短等待、避免单个慢请求拖垮全局
+      const queries=uniq.map(async q=>{
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),9000);
+        try{
+          const api=`https://apicx.asia/api/kuwo_music?msg=${encodeURIComponent(q)}&n=1&br=320&token=${encodeURIComponent(JOOX_TOKEN)}`;
+          const res=await fetch(api,{signal:controller.signal});
+          const j=await res.json();
+          if(j && j.code===200 && j.data && j.data.play_url)return j.data;
+          throw new Error('no play_url');
+        }finally{clearTimeout(timer);}
+      });
+      let d=null;
+      if(typeof Promise.any==='function'){
+        try{d=await Promise.any(queries);}catch(e){d=null;}
+      }else{
+        const results=await Promise.all(queries.map(p=>p.catch(()=>null)));
+        d=results.find(Boolean);
+      }
+      if(!d) throw new Error('kuwo apicx detail failed');
+
       // apicx 歌词是 {raw:[{lineLyric,time}], formatted}，转成 LRC 文本
       let lrc=track.lrc||null;
       if(d.lyrics && Array.isArray(d.lyrics.raw) && d.lyrics.raw.length){
@@ -3439,6 +3536,7 @@
         return list;
       }
       if(tp==='favorites')return state.favorites;
+      if(tp==='hot')return state.hotContextTracks||hotTracks;
       if(tp==='playlist'){
         const pl=state.playlists.find(p=>p.id===state.playContext.playlistId);
         return pl?pl.tracks:[];
@@ -3450,6 +3548,7 @@
       let list;
       if(type==='results') list=getInterleavedSearchList();
       else if(type==='favorites') list=state.favorites;
+      else if(type==='hot') list=state.hotContextTracks||hotTracks;
       else{
         const pl=state.playlists.find(p=>p.id===plId);
         list=pl?pl.tracks:[];
@@ -3705,17 +3804,25 @@
       wrap.innerHTML='';
       const activeTab=document.querySelector('.playlist-tab.active')?.dataset.tab||'results';
       let list=[];
+      const plLoadMore=document.getElementById('playlist-load-more');
       if(activeTab==='results'){
         list=getInterleavedSearchList();
         if(!list.length && state.searchResults.length){
           list=[...state.searchResults];
         }
         dom.playlistSelectRow.style.display='none';
+        if(plLoadMore){
+          plLoadMore.style.display='block';
+          plLoadMore.textContent=state.noMoreResults?'没有更多了':'加载更多';
+          plLoadMore.disabled=!!state.noMoreResults;
+        }
       }else if(activeTab==='favorites'){
         list=state.favorites;
         dom.playlistSelectRow.style.display='none';
+        if(plLoadMore)plLoadMore.style.display='none';
       }else{
         dom.playlistSelectRow.style.display='flex';
+        if(plLoadMore)plLoadMore.style.display='none';
         renderPlaylistOptions();
         if(!state.playlists.length){
           updatePlaylistInfoLabel();
@@ -3856,6 +3963,86 @@
       });
 
       searchAllSources(false);
+    }
+
+    // ===================== 酷我热歌榜 =====================
+    let hotBangId=158;
+    let hotTracks=[];
+    async function loadHotChart(){
+      const status=document.getElementById('hot-status');
+      const list=document.getElementById('hot-list');
+      if(status)status.textContent='正在加载榜单…';
+      try{
+        const api=`https://apicx.asia/api/kuwo.bang?id=${hotBangId}&page=1&limit=50&token=${encodeURIComponent(JOOX_TOKEN)}`;
+        const res=await fetch(api);
+        const j=await res.json();
+        if(!j || j.code!==200 || !j.data || !Array.isArray(j.data['歌曲列表']))throw new Error('bang failed');
+        hotTracks=j.data['歌曲列表'].map((s,idx)=>{
+          const name=s['歌曲名']||'';
+          const artist=(s['歌手']||'').replace(/（ID[：:][^）]*）/g,'').trim();
+          const rawCover=s['专辑封面']||'';
+          const cover=rawCover.startsWith('//')?('https:'+rawCover):rawCover.replace(/^http:/,'https:');
+          const uid='kuwo-bang-'+hotBangId+'-'+(s['歌曲ID']||idx);
+          return {
+            uid, source:'kuwo', displayIndex:idx+1,
+            title:name, artist,
+            album:(s['专辑']||'').replace(/（ID[：:][^）]*）/g,'').trim(),
+            cover:cover||null,
+            songid:String(s['歌曲ID']||''),
+            keyword:name, detailKeyword:name,
+            audioUrl:null, lrc:null, lrcUrl:null,
+            detailsLoaded:false,
+            bangRank:idx+1,
+            payType:s['付费类型']||''
+          };
+        });
+        if(status)status.textContent=`${j.data['榜单名称']||'热歌榜'} · 共 ${hotTracks.length} 首`;
+        renderHotList();
+      }catch(e){
+        console.error('hot chart failed',e);
+        if(status)status.textContent='榜单加载失败，点「刷新榜单」重试';
+        if(list)list.innerHTML='';
+      }
+    }
+
+    function renderHotList(){
+      const list=document.getElementById('hot-list');
+      if(!list)return;
+      list.innerHTML='';
+      hotTracks.forEach((tr,idx)=>{
+        const item=document.createElement('div');
+        item.className='track-item ripple-target hot-item';
+        if(state.currentTrack && state.currentTrack.uid===tr.uid)item.classList.add('playing');
+        const rank=document.createElement('div');
+        rank.className='hot-rank'+(idx<3?' top':'');
+        rank.textContent=String(idx+1);
+        const meta=document.createElement('div');
+        meta.className='track-meta';
+        const title=document.createElement('div');
+        title.className='track-meta-title';title.textContent=tr.title||'';
+        const sub=document.createElement('div');sub.className='track-meta-sub';
+        const a=document.createElement('span');a.textContent=tr.artist||'';
+        const s=document.createElement('span');s.textContent='酷我';
+        sub.appendChild(a);sub.appendChild(s);
+        meta.appendChild(title);meta.appendChild(sub);
+        const act=document.createElement('div');act.className='track-actions';
+        const play=document.createElement('button');
+        play.className='btn btn-secondary btn-icon ripple-target';
+        setIcon(play,'play');play.title='播放';
+        play.addEventListener('click',ev=>{
+          ev.stopPropagation();
+          unlockAudioInGesture();
+          if(state.playMode!=='list' && typeof setPlaymodeUI==='function'){state.playMode='list';setPlaymodeUI();}
+          // 加入临时播放上下文，保证连播整榜
+          if(!state.hotContextTracks)state.hotContextTracks=[];
+          state.hotContextTracks=hotTracks.slice();
+          playTrack(tr,{type:'hot',index:idx});
+        });
+        act.appendChild(play);
+        item.appendChild(rank);item.appendChild(meta);item.appendChild(act);
+        item.addEventListener('click',()=>play.click());
+        list.appendChild(item);
+      });
     }
 
     // ===================== 背景粒子 & 水波纹 =====================
@@ -4051,6 +4238,25 @@
         state.noMoreResults=false;
         searchAllSources(false);
       });
+      // 歌单面板「搜索结果」tab 的加载更多
+      const plLoadMoreBtn=document.getElementById('playlist-load-more');
+      if(plLoadMoreBtn)plLoadMoreBtn.addEventListener('click',()=>{
+        if(!state.searchKeyword){showToast(t('toastNeedKeyword'));return;}
+        const enabled=Object.keys(state.enabledSources).filter(k=>state.enabledSources[k]);
+        if(!enabled.length){showToast(t('searchStatusNoSource'));return;}
+        if(state.noMoreResults)return;
+        plLoadMoreBtn.textContent='加载中…';plLoadMoreBtn.disabled=true;
+        const before=state.searchResults.length;
+        requestMoreResults();
+        // 搜索完成后由 renderPlaylistList 恢复按钮文字
+        setTimeout(()=>{
+          if(state.searchResults.length===before){
+            showToast(t('toastNoMore'));
+            state.noMoreResults=true;
+            renderPlaylistList();
+          }
+        },8000);
+      });
 
       dom.searchMiniList.addEventListener('scroll',()=>{
         if(!canAutoLoadMore())return;
@@ -4228,7 +4434,7 @@
     let mobileView='player';
 
     function setMobileView(view){
-      if(!['player','playlist'].includes(view))return;
+      if(!['player','hot','playlist'].includes(view))return;
       mobileView=view;
       const layout=document.querySelector('.layout');
       if(layout)layout.dataset.view=view;
@@ -4241,11 +4447,13 @@
       const subtitle=document.getElementById('mobile-subtitle');
       if(sub){
         sub.classList.toggle('show',view!=='player');
-        if(subtitle)subtitle.textContent=view==='playlist'?'歌单':'';
+        if(subtitle)subtitle.textContent=view==='hot'?'热歌榜':(view==='playlist'?'歌单':'');
       }
       document.querySelectorAll('.mobile-tab').forEach(t=>{
         t.classList.toggle('active',t.dataset.view===view);
       });
+      // 进入热歌榜时加载榜单
+      if(view==='hot' && typeof loadHotChart==='function')loadHotChart();
       window.scrollTo({top:0,behavior:'smooth'});
     }
 
@@ -4258,6 +4466,17 @@
       document.querySelectorAll('.mobile-tab').forEach(tab=>{
         tab.addEventListener('click',()=>setMobileView(tab.dataset.view));
       });
+      // 热歌榜：切换榜单 / 刷新
+      document.querySelectorAll('.hot-tab').forEach(tab=>{
+        tab.addEventListener('click',()=>{
+          document.querySelectorAll('.hot-tab').forEach(t=>t.classList.remove('active'));
+          tab.classList.add('active');
+          hotBangId=parseInt(tab.dataset.bang,10)||158;
+          loadHotChart();
+        });
+      });
+      const hotRefresh=document.getElementById('hot-refresh');
+      if(hotRefresh)hotRefresh.addEventListener('click',()=>loadHotChart());
       const back=document.getElementById('mobile-back');
       if(back)back.addEventListener('click',()=>setMobileView('player'));
 
