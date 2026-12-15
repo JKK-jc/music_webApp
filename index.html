@@ -1042,6 +1042,7 @@
       border-color:var(--accent-strong);font-weight:600;
     }
     .hot-status{font-size:11px;color:var(--text-sub);flex-shrink:0;}
+    .hot-loading{padding:48px 12px;text-align:center;color:var(--text-sub);font-size:14px;}
     .hot-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;}
     .hot-refresh{min-height:44px;border-radius:12px;flex-shrink:0;}
     .hot-list .hot-item{flex-shrink:0;min-height:62px;padding:10px 10px;}
@@ -1543,7 +1544,7 @@
         height:100%;border-radius:16px;
         background:radial-gradient(circle at 50% 30%, rgba(80,60,160,0.18), transparent 70%),rgba(5,7,22,0.55);
       }
-      .player-panel.lyrics-immersive .stage-lyrics .lyrics-inner{padding:18px 76px 24px 12px;gap:14px;}
+      .player-panel.lyrics-immersive .stage-lyrics .lyrics-inner{padding:18px 12px 80px;gap:14px;}
       .player-panel.lyrics-immersive .stage-lyrics .lyrics-line{font-size:19px;line-height:1.7;}
       .player-panel.lyrics-immersive .stage-lyrics .lyrics-line.active{font-size:21px;}
       /* player-main 脱离文档流，让歌词占满；透传点击给歌词，仅按钮可点 */
@@ -1555,24 +1556,24 @@
       .player-panel.lyrics-immersive .control-row{margin:0;}
       .player-panel.lyrics-immersive .control-main{
         pointer-events:auto;
-        flex-direction:column;
-        justify-content:center;align-items:center;gap:18px;
-        padding:12px 10px;margin:0;width:max-content;
+        flex-direction:row;
+        justify-content:center;align-items:center;gap:34px;
+        padding:8px 20px;margin:0 auto;width:max-content;
         border-radius:999px;
-        background:rgba(8,10,26,0.62);
+        background:rgba(8,10,26,0.58);
         backdrop-filter:blur(12px);
-        border:1px solid rgba(255,255,255,0.14);
-        box-shadow:0 10px 30px rgba(0,0,0,0.85);
+        border:1px solid rgba(255,255,255,0.12);
+        box-shadow:0 8px 24px rgba(0,0,0,0.8);
       }
       .player-panel.lyrics-immersive .player-main{
-        left:auto;right:12px;bottom:auto;top:50%;
-        transform:translateY(-50%);width:auto;
+        left:0;right:0;bottom:12px;top:auto;
+        transform:none;width:auto;
       }
       .player-panel.lyrics-immersive .control-main .btn{
-        width:48px;height:48px;font-size:22px;
+        width:42px;height:42px;font-size:19px;
       }
       .player-panel.lyrics-immersive .control-main .play-btn{
-        width:58px;height:58px;font-size:26px;
+        width:50px;height:50px;font-size:23px;
       }
 
       /* 搜索页 / 歌单页：占满可用高度，内部滚动 */
@@ -1931,7 +1932,7 @@
         <div class="panel-header">
           <div class="panel-title">
             <span class="icon">🔥</span>
-            <span>酷我热歌榜</span>
+            <span>热歌榜</span>
           </div>
           <span class="chip">抖音热歌 · 实时更新</span>
         </div>
@@ -1941,7 +1942,7 @@
             <button class="hot-tab" data-bang="93">飙升榜</button>
             <button class="hot-tab" data-bang="17">新歌榜</button>
           </div>
-          <div id="hot-status" class="hot-status">正在加载榜单…</div>
+          <div id="hot-status" class="hot-status">正在加载歌曲...</div>
           <div id="hot-list" class="hot-list"></div>
           <button id="hot-refresh" class="btn btn-secondary ripple-target hot-refresh">刷新榜单</button>
         </div>
@@ -2824,6 +2825,24 @@
     // JOOX token 由 GitHub Actions 在部署时从 Secrets 注入（__JOOX_TOKEN__ 占位符）
     const JOOX_TOKEN = '__JOOX_TOKEN__';
     const JOOX_BR = 4;
+    // 卡通默认封面（内联 SVG，无外部依赖）：黄色笑脸音符
+    const DEFAULT_COVER = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">'+
+      '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe36e"/><stop offset="1" stop-color="#ff9d3d"/></linearGradient></defs>'+
+      '<rect width="300" height="300" rx="36" fill="url(#g)"/>'+
+      '<circle cx="150" cy="140" r="92" fill="#fff8dc" opacity="0.35"/>'+
+      '<path d="M118 96 q-14 -26 4 -34 M118 96 q10 -28 28 -16" stroke="#6b4a00" stroke-width="9" fill="none" stroke-linecap="round"/>'+
+      '<circle cx="118" cy="130" r="9" fill="#5a3b00"/><circle cx="186" cy="130" r="9" fill="#5a3b00"/>'+
+      '<circle cx="98" cy="154" r="12" fill="#ff7a7a" opacity="0.55"/><circle cx="206" cy="154" r="12" fill="#ff7a7a" opacity="0.55"/>'+
+      '<path d="M126 168 q24 26 48 0" stroke="#5a3b00" stroke-width="8" fill="none" stroke-linecap="round"/>'+
+      '<g transform="translate(196 196)"><ellipse cx="0" cy="26" rx="18" ry="13" fill="#5a3b00" transform="rotate(-20)"/>'+
+      '<rect x="12" y="-34" width="7" height="62" rx="3" fill="#5a3b00"/></g>'+
+      '<text x="150" y="272" text-anchor="middle" font-size="26" font-family="sans-serif" font-weight="700" fill="#6b4a00">JKK</text>'+
+      '</svg>');
+    function coverUrl(track){
+      const c=track && track.cover;
+      return (typeof c==='string' && c.trim()) ? c.replace(/^http:/,'https:') : DEFAULT_COVER;
+    }
 
     // JOOX 搜索
     async function searchJoox(kw, limit){
@@ -3196,9 +3215,9 @@
       }
     }
 
-    async function ensureTrackDetails(track){
+    async function ensureTrackDetails(track,silent){
       if(track.detailsLoaded && track.audioUrl && (track.lrc || !track.lrcUrl)) return;
-      dom.playerStatus.textContent=t('playerStatusLoading');
+      if(!silent)dom.playerStatus.textContent=t('playerStatusLoading');
       if(track.source==='netease') await fetchNeteaseDetails(track);
       else if(track.source==='kuwo') await fetchKuwoDetails(track);
       else if(track.source==='joox') await fetchJooxDetails(track);
@@ -3292,9 +3311,7 @@
           try{ navigator.audioSession.type='playback'; }catch(e){}
         }
         if(!('mediaSession' in navigator)) return;
-        const artwork=(track.cover)
-          ? [{src:track.cover,sizes:'512x512',type:'image/jpeg'}]
-          : [];
+        const artwork=[{src:coverUrl(track),sizes:'512x512',type:'image/jpeg'}];
         navigator.mediaSession.metadata=new MediaMetadata({
           title:track.title||'',
           artist:track.artist||'',
@@ -3467,14 +3484,9 @@
           dom.trackQualityPill.style.display = 'none';
         }
 
-        if(track.cover){
-          dom.coverImg.src=track.cover;
-          dom.coverImg.style.display='block';
-          dom.coverPlaceholder.style.display='none';
-        }else{
-          dom.coverImg.style.display='none';
-          dom.coverPlaceholder.style.display='flex';
-        }
+        dom.coverImg.src=coverUrl(track);
+        dom.coverImg.style.display='block';
+        dom.coverPlaceholder.style.display='none';
       };
 
       dom.playerStatus.textContent=t('playerStatusLoading');
@@ -3483,6 +3495,26 @@
       state.lyricLines = track.lrc ? parseLRC(track.lrc) : [];
       renderLyrics();
       updateMainFavButton();
+
+      // 同步快路径：详情已缓存（连播/预取场景）时，在首个 await 之前设 src 并 play
+      // 这样 ended 触发的 play() 保持在同一同步调用栈，避免被自动播放策略拦截
+      if(track.detailsLoaded && track.audioUrl){
+        dom.audio.src=track.audioUrl;
+        dom.audio.muted=!!state.muted;
+        const syncP=dom.audio.play();
+        if(syncP && typeof syncP.catch==='function')syncP.catch(e=>{
+          if(isStale())return;
+          console.warn('sync play rejected',e);
+        });
+        state.isPlaying=true;
+        setPlayIcon(true);
+        dom.playerStatus.textContent=t('playerStatusPlaying');
+        setupMediaSession(track);
+        renderMiniSearchList();
+        renderPlaylistList();
+        prefetchNextTrack();
+        return;
+      }
 
       try{
         await ensureTrackDetails(track);
@@ -3510,6 +3542,8 @@
         setPlayIcon(true);
         dom.playerStatus.textContent=t('playerStatusPlaying');
         setupMediaSession(track);
+        // 预取下一首详情：让播完切歌时无需等待网络，play() 能紧跟 ended 触发（绕过自动播放拦截）
+        prefetchNextTrack();
       }catch(e){
         if(isStale())return;
         console.error(e);
@@ -3524,6 +3558,24 @@
 
       renderMiniSearchList();
       renderPlaylistList();
+    }
+
+    // 预取下一首详情并缓存 audioUrl/lrc，使连播时 ensureTrackDetails 立即返回
+    let prefetchToken=0;
+    async function prefetchNextTrack(){
+      const list=getActiveList();
+      if(!list.length || !state.currentTrack)return;
+      let idx=list.findIndex(x=>x && x.uid===state.currentTrack.uid);
+      if(idx<0)idx=state.playContext.index??-1;
+      if(idx<0||idx>=list.length)return;
+      const nextIdx=(idx+1)%list.length;
+      const next=list[nextIdx];
+      if(!next || (next.detailsLoaded && next.audioUrl))return;
+      const token=++prefetchToken;
+      try{
+        await ensureTrackDetails(next,true); // 静默预取，不改播放状态UI
+        if(token!==prefetchToken)return; // 已切歌，放弃旧预取
+      }catch(e){/* 预取失败不影响播放，切歌时再解析 */}
     }
 
     function getActiveList(){
@@ -3812,7 +3864,8 @@
         }
         dom.playlistSelectRow.style.display='none';
         if(plLoadMore){
-          plLoadMore.style.display='block';
+          // 仅在列表有数据时显示；无数据（未搜索/无结果）时隐藏
+          plLoadMore.style.display=list.length?'block':'none';
           plLoadMore.textContent=state.noMoreResults?'没有更多了':'加载更多';
           plLoadMore.disabled=!!state.noMoreResults;
         }
@@ -3965,17 +4018,29 @@
       searchAllSources(false);
     }
 
-    // ===================== 酷我热歌榜 =====================
+    // ===================== 热歌榜 =====================
     let hotBangId=158;
     let hotTracks=[];
+    let hotLoadToken=0;
     async function loadHotChart(){
+      const myToken=++hotLoadToken; // 防止并发请求互相覆盖
       const status=document.getElementById('hot-status');
       const list=document.getElementById('hot-list');
-      if(status)status.textContent='正在加载榜单…';
+      if(status)status.textContent='正在加载歌曲...';
+      // 切换榜单时立即清空旧列表，避免继续显示前一个 tab 的歌曲
+      if(list){list.innerHTML='<div class="hot-loading">正在加载歌曲...</div>';list.scrollTop=0;}
+      hotTracks=[];
       try{
         const api=`https://apicx.asia/api/kuwo.bang?id=${hotBangId}&page=1&limit=50&token=${encodeURIComponent(JOOX_TOKEN)}`;
-        const res=await fetch(api);
-        const j=await res.json();
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),12000);
+        let res,j;
+        try{
+          res=await fetch(api,{signal:controller.signal});
+          j=await res.json();
+        }finally{clearTimeout(timer);}
+        if(myToken!==hotLoadToken)return; // 已有更新的加载请求
+
         if(!j || j.code!==200 || !j.data || !Array.isArray(j.data['歌曲列表']))throw new Error('bang failed');
         hotTracks=j.data['歌曲列表'].map((s,idx)=>{
           const name=s['歌曲名']||'';
