@@ -1044,7 +1044,10 @@
     .hot-status{font-size:11px;color:var(--text-sub);flex-shrink:0;}
     .hot-loading{padding:48px 12px;text-align:center;color:var(--text-sub);font-size:14px;}
     .hot-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;}
-    .hot-refresh{min-height:44px;border-radius:12px;flex-shrink:0;}
+    .hot-actions{display:flex;gap:8px;flex-shrink:0;}
+    .hot-refresh,.hot-play-all{min-height:44px;border-radius:12px;flex:1;font-size:14px;}
+    .hot-play-all{font-weight:600;}
+    .hot-play-all:disabled{opacity:.45;cursor:default;}
     .hot-list .hot-item{flex-shrink:0;min-height:62px;padding:10px 10px;}
     .hot-rank{width:26px;text-align:center;font-size:13px;font-weight:700;color:var(--accent-strong);flex-shrink:0;}
     .hot-rank.top{color:#ff6b6b;font-size:15px;}
@@ -1557,8 +1560,8 @@
       .player-panel.lyrics-immersive .control-main{
         pointer-events:auto;
         flex-direction:row;
-        justify-content:center;align-items:center;gap:34px;
-        padding:8px 20px;margin:0 auto;width:max-content;
+        justify-content:center;align-items:center;gap:28px;
+        padding:6px 16px;margin:0 auto;width:max-content;
         border-radius:999px;
         background:rgba(8,10,26,0.58);
         backdrop-filter:blur(12px);
@@ -1570,10 +1573,14 @@
         transform:none;width:auto;
       }
       .player-panel.lyrics-immersive .control-main .btn{
-        width:42px;height:42px;font-size:19px;
+        width:38px;height:38px;min-height:0;min-width:0;font-size:17px;
+        display:inline-flex;align-items:center;justify-content:center;padding:0;
       }
       .player-panel.lyrics-immersive .control-main .play-btn{
-        width:50px;height:50px;font-size:23px;
+        width:46px;height:46px;min-height:0;min-width:0;font-size:21px;
+      }
+      .player-panel.lyrics-immersive .control-main .btn svg{
+        width:60%;height:60%;display:block;flex:none;margin:0;
       }
 
       /* 搜索页 / 歌单页：占满可用高度，内部滚动 */
@@ -1944,7 +1951,10 @@
           </div>
           <div id="hot-status" class="hot-status">正在加载歌曲...</div>
           <div id="hot-list" class="hot-list"></div>
-          <button id="hot-refresh" class="btn btn-secondary ripple-target hot-refresh">刷新榜单</button>
+          <div class="hot-actions">
+            <button id="hot-play-all" class="btn btn-primary ripple-target hot-play-all">▶ 一键播放</button>
+            <button id="hot-refresh" class="btn btn-secondary ripple-target hot-refresh">刷新榜单</button>
+          </div>
         </div>
       </section>
     </main>
@@ -2254,8 +2264,8 @@
 
     // ========== 主流播放器风格 SVG 线性图标 ==========
     const ICONS={
-      play:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
-      pause:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>',
+      play:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>',
+      pause:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>',
       prev:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 6h2v12H7zm3 6l9 6V6z"/></svg>',
       next:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15 6h2v12h-2zM5 6l9 6-9 6z"/></svg>',
       heart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.7-7.5 1.1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>',
@@ -2802,6 +2812,8 @@
             title:it.song||'',
             artist:it.singer||'',
             album:it.album||'',
+            // apicx 用纯歌名命中率最高，避免「歌名+歌手」查不到
+            detailKeyword:(it.song||'').trim(),
 
             cover:it.picture||null,
             audioUrl:null,
@@ -3082,24 +3094,26 @@
       if(track.keyword)candidates.push(track.keyword);
       const uniq=[...new Set(candidates.filter(Boolean))];
 
-      // 并行查询，哪个先拿到可用链接就用哪个（Promise.any 语义），缩短等待、避免单个慢请求拖垮全局
-      const queries=uniq.map(async q=>{
+      // 串行查询 + 单候选重试：避免并发触发 apicx 限流，单个网络抖动可自愈
+      async function queryOnce(q){
         const controller=new AbortController();
-        const timer=setTimeout(()=>controller.abort(),9000);
+        const timer=setTimeout(()=>controller.abort(),12000);
         try{
           const api=`https://apicx.asia/api/kuwo_music?msg=${encodeURIComponent(q)}&n=1&br=320&token=${encodeURIComponent(JOOX_TOKEN)}`;
           const res=await fetch(api,{signal:controller.signal});
           const j=await res.json();
           if(j && j.code===200 && j.data && j.data.play_url)return j.data;
-          throw new Error('no play_url');
-        }finally{clearTimeout(timer);}
-      });
+          return null;
+        }catch(e){return null;}finally{clearTimeout(timer);}
+      }
       let d=null;
-      if(typeof Promise.any==='function'){
-        try{d=await Promise.any(queries);}catch(e){d=null;}
-      }else{
-        const results=await Promise.all(queries.map(p=>p.catch(()=>null)));
-        d=results.find(Boolean);
+      for(const q of uniq){
+        // 每个候选最多尝试 2 次
+        for(let attempt=0;attempt<2 && !d;attempt++){
+          d=await queryOnce(q);
+          if(d)break;
+        }
+        if(d)break;
       }
       if(!d) throw new Error('kuwo apicx detail failed');
 
@@ -3484,7 +3498,12 @@
           dom.trackQualityPill.style.display = 'none';
         }
 
-        dom.coverImg.src=coverUrl(track);
+        const url=coverUrl(track);
+        // 封面加载失败时回退到卡通默认封面（避免显示破图/alt）
+        dom.coverImg.onerror=()=>{
+          if(dom.coverImg.src!==DEFAULT_COVER){dom.coverImg.onerror=null;dom.coverImg.src=DEFAULT_COVER;}
+        };
+        dom.coverImg.src=url;
         dom.coverImg.style.display='block';
         dom.coverPlaceholder.style.display='none';
       };
@@ -4022,11 +4041,15 @@
     let hotBangId=158;
     let hotTracks=[];
     let hotLoadToken=0;
+    let hotLoading=false;
+    let hotFailed=false;
     async function loadHotChart(){
       const myToken=++hotLoadToken; // 防止并发请求互相覆盖
+      hotLoading=true; hotFailed=false;
       const status=document.getElementById('hot-status');
       const list=document.getElementById('hot-list');
-      if(status)status.textContent='正在加载歌曲...';
+      // 左上状态栏加载中不显示文案，避免和列表中间的"正在加载歌曲..."重复
+      if(status)status.textContent='';
       // 切换榜单时立即清空旧列表，避免继续显示前一个 tab 的歌曲
       if(list){list.innerHTML='<div class="hot-loading">正在加载歌曲...</div>';list.scrollTop=0;}
       hotTracks=[];
@@ -4061,12 +4084,14 @@
             payType:s['付费类型']||''
           };
         });
+        hotLoading=false;
         if(status)status.textContent=`${j.data['榜单名称']||'热歌榜'} · 共 ${hotTracks.length} 首`;
         renderHotList();
       }catch(e){
+        hotLoading=false; hotFailed=true;
         console.error('hot chart failed',e);
-        if(status)status.textContent='榜单加载失败，点「刷新榜单」重试';
-        if(list)list.innerHTML='';
+        if(status)status.textContent='';
+        if(list)list.innerHTML='<div class="hot-loading">榜单加载失败，点「刷新榜单」重试</div>';
       }
     }
 
@@ -4542,6 +4567,19 @@
       });
       const hotRefresh=document.getElementById('hot-refresh');
       if(hotRefresh)hotRefresh.addEventListener('click',()=>loadHotChart());
+      const hotPlayAll=document.getElementById('hot-play-all');
+      if(hotPlayAll)hotPlayAll.addEventListener('click',()=>{
+        // 加载中/失败时点击给出明确提示，有歌曲才从第一首播放
+        if(hotLoading){showToast('正在加载歌曲，请稍候');return;}
+        if(hotFailed || !hotTracks.length){showToast('榜单暂无歌曲，请刷新重试');return;}
+        unlockAudioInGesture();
+        if(state.playMode!=='list' && typeof setPlaymodeUI==='function'){
+          state.playMode='list';setPlaymodeUI();
+        }
+        state.hotContextTracks=hotTracks.slice();
+        setMobileView('player');
+        playTrack(hotTracks[0],{type:'hot',index:0});
+      });
       const back=document.getElementById('mobile-back');
       if(back)back.addEventListener('click',()=>setMobileView('player'));
 
