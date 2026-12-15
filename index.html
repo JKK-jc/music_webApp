@@ -1436,6 +1436,17 @@
       html,body{height:100dvh;overflow:hidden;}
       body{padding-bottom:0;}
       canvas#bg-canvas{position:fixed;}
+      /* 底部安全区填充：盖住 iPhone home indicator 区域的纯黑，
+         背景与 tabbar 衔接，延伸到物理屏幕底部 */
+      body::after{
+        content:"";
+        position:fixed;
+        left:0;right:0;bottom:0;
+        height:calc(62px + env(safe-area-inset-bottom,0px) + 4px);
+        z-index:49;
+        pointer-events:none;
+        background:linear-gradient(180deg,rgba(10,13,32,0),rgba(10,13,32,0.92) 26%,#0a0d20 100%);
+      }
 
       .app{
         margin:0;
@@ -1791,8 +1802,8 @@
         display:flex;
         height:calc(62px + env(safe-area-inset-bottom,0px));
         padding-bottom:env(safe-area-inset-bottom,0px);
-        /* 半透明渐变：让底层粒子/背景透出，避免底部出现纯黑块 */
-        background:linear-gradient(180deg,rgba(10,13,32,0.72),rgba(6,8,20,0.55));
+        /* 不透明渐变铺到物理底部，与底部安全区填充层衔接，杜绝纯黑块 */
+        background:linear-gradient(180deg,rgba(10,13,32,0.94),#0a0d20 72%);
         backdrop-filter:blur(18px);
         -webkit-backdrop-filter:blur(18px);
         border-top:1px solid rgba(255,255,255,0.12);
@@ -1859,6 +1870,7 @@
       .control-main .play-btn{width:52px;height:52px;font-size:24px;}
       .control-row{flex-direction:row;gap:16px;align-items:center;}
       .mobile-tabbar{height:calc(46px + env(safe-area-inset-bottom,0px));}
+      body::after{height:calc(46px + env(safe-area-inset-bottom,0px) + 4px);}
     }
   </style>
 </head>
