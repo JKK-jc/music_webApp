@@ -1720,6 +1720,13 @@
       }
       .playlist-top-row{padding-bottom:0;}
       .playlist-info{font-size:18px;font-weight:700;color:var(--text-main);}
+      .playlist-bar-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto;}
+      .playlist-play-all{
+        min-height:32px;min-width:32px;padding:0 10px;font-size:13px;
+        border-radius:999px;background:rgba(127,179,255,0.16);
+        border:1px solid rgba(127,179,255,0.4);color:#9cc6ff;
+      }
+      .playlist-play-all:disabled{opacity:.4;cursor:default;}
       .playlist-new-btn{
         flex:0 0 auto;min-height:36px;padding:0 14px;font-size:13px;
         border-radius:999px;background:linear-gradient(135deg,#ffd86b,#f5a623);
@@ -1801,19 +1808,16 @@
       .mobile-tab.active{color:var(--accent-strong);}
       .mobile-tab.active .mobile-tab-ico{filter:drop-shadow(0 0 6px rgba(245,200,76,0.7));}
 
-      /* 下钻返回条 */
+      /* 下钻标题栏：去掉返回按钮，标题居中放大 */
       .mobile-subheader{
         display:none;
-        align-items:center;gap:12px;
+        align-items:center;justify-content:center;
         padding:6px 4px 2px;
-        min-height:40px;
+        min-height:44px;
       }
       .mobile-subheader.show{display:flex;}
-      .mobile-back{
-        border:none;background:rgba(0,0,0,0.35);color:var(--accent-strong);
-        border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer;
-      }
-      .mobile-subtitle{font-size:14px;color:var(--text-sub);}
+      .mobile-back{display:none !important;}
+      .mobile-subtitle{font-size:20px;font-weight:700;color:var(--text-main);letter-spacing:1px;}
 
       /* 歌词浮层 */
       .mobile-sheet{display:block;position:fixed;inset:0;z-index:100;pointer-events:none;}
@@ -2073,7 +2077,10 @@
           <div class="playlist-bar">
             <div class="playlist-top-row">
               <span id="playlist-info" class="playlist-info"></span>
-              <button id="new-playlist-btn" class="btn btn-secondary ripple-target playlist-new-btn" data-i18n="newPlaylist">＋ 新建</button>
+              <div class="playlist-bar-actions">
+                <button id="playlist-play-all" class="btn btn-secondary ripple-target playlist-play-all" title="一键播放">▶</button>
+                <button id="new-playlist-btn" class="btn btn-secondary ripple-target playlist-new-btn" data-i18n="newPlaylist">＋ 新建</button>
+              </div>
             </div>
             <div class="playmode-row">
               <button class="playmode-btn active ripple-target" data-mode="list" title="列表循环"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></button>
@@ -2460,14 +2467,28 @@
 
     // 在用户手势内解锁音频自动播放权限（用一个静音短音频）
     let audioUnlocked=false;
+    let domAudioPrimed=false; // 真实 <audio> 元素是否已在手势栈内激活
+    const PRIME_CLIP='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
     function unlockAudioInGesture(){
       try{
         const AC=window.AudioContext||window.webkitAudioContext;
         if(AC){const ac=new AC();if(ac.state==='suspended')ac.resume().catch(()=>{});}
-        const s=new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=');
+        const s=new Audio(PRIME_CLIP);
         s.volume=0;
         const p=s.play();
         if(p&&p.then)p.then(()=>{audioUnlocked=true;setTimeout(()=>{try{s.pause();}catch(e){}},4000);}).catch(()=>{});
+        // 关键：一次性在手势栈内激活真实的 <audio> 元素本身。
+        // 用 loop 让静音片段不结束，避免误触发 ended 连播；真实 src 设置时再关 loop。
+        if(!domAudioPrimed && dom.audio){
+          domAudioPrimed=true;
+          try{
+            if(!dom.audio.src)dom.audio.src=PRIME_CLIP;
+            dom.audio.muted=true;
+            dom.audio.loop=true;
+            const dp=dom.audio.play();
+            if(dp&&dp.catch)dp.catch(()=>{});
+          }catch(e){}
+        }
       }catch(e){}
     }
 
@@ -2602,7 +2623,7 @@
     function serializeTrack(track){
       if(!track) return null;
       const keys=[
-        'uid','source','displayIndex','keyword','songid','songMid','qqId','qqSearchKey','qqIndex',
+        'uid','source','displayIndex','keyword','detailKeyword','songid','songMid','qqId','qqSearchKey','qqIndex',
         'jooxIndex','jooxSongId','jooxSongMid','title','artist','album','cover','pageUrl',
         'quality','qualityLabel','qqQualityText','jooxQualityText','pay'
       ];
@@ -2621,6 +2642,9 @@
       if(raw && raw.source === 'migu') return null;
       const track=serializeTrack(raw);
       if(!track) return null;
+      // 兜底：酷我详情靠纯歌名命中率最高，老数据没有 detailKeyword 时用 title 补上，
+      // 保证收藏/自建歌单下次加载后仍能重新解析播放
+      if(!track.detailKeyword && track.title)track.detailKeyword=track.title;
       track.detailsLoaded=false;
       track.audioUrl=null;
       track.lrc=null;
@@ -3328,6 +3352,13 @@
         const rs=await Promise.all(attempts);
         d=rs.find(Boolean)||null;
       }
+      // 全部失败时，对最优候选（纯歌名）串行重试 2 次，降低首次点击偶发失败率
+      if(!d && uniq.length){
+        for(let i=0;i<2 && !d;i++){
+          await new Promise(r=>setTimeout(r,400*(i+1)));
+          d=await queryOnce(uniq[0]).catch(()=>null);
+        }
+      }
       if(!d) throw new Error('kuwo apicx detail failed');
 
       // apicx 歌词是 {raw:[{lineLyric,time}], formatted}，转成 LRC 文本
@@ -3602,6 +3633,7 @@
         await ensureTrackDetails(track);
         if(myGen!==playGeneration || state.currentTrack!==track)return; // 切歌了，放弃恢复
         if(!track.audioUrl){showToast('恢复失败，请重新点歌');return;}
+        dom.audio.loop=false;
         dom.audio.src=track.audioUrl;
         try{
           dom.audio.muted=true;
@@ -3749,6 +3781,7 @@
       }
 
       // 唯一的播放入口：只设一次 src、只调一次 play（带静音重试），避免双重 play 竞态
+      dom.audio.loop=false; // 关掉解锁时静音片段的循环
       dom.audio.src=track.audioUrl;
       dom.audio.muted=true; // 静音启动更容易通过自动播放策略
       let played=false;
@@ -4078,6 +4111,11 @@
       const activeTab=document.querySelector('.playlist-tab.active')?.dataset.tab||'results';
       let list=[];
       const plLoadMore=document.getElementById('playlist-load-more');
+      const playAllBtn=document.getElementById('playlist-play-all');
+      const newBtn=dom.newPlaylistBtn;
+      // 新建歌单只在自建歌单 tab 显示；一键播放在收藏/自建歌单 tab 显示
+      if(newBtn)newBtn.style.display=(activeTab==='playlists')?'':'none';
+      if(playAllBtn)playAllBtn.style.display=(activeTab==='results')?'none':'';
       if(activeTab==='results'){
         list=getInterleavedSearchList();
         if(!list.length && state.searchResults.length){
@@ -4295,6 +4333,11 @@
         hotLoading=false;
         if(status)status.textContent=`${j.data['榜单名称']||'热歌榜'} · 共 ${hotTracks.length} 首`;
         renderHotList();
+        // 后台预取第一首详情：让用户首次点播走同步快路径，play 留在手势栈内，
+        // 避免「首次解析慢/失败」与「await 后脱离手势栈导致播放被拒」
+        if(hotTracks.length && typeof ensureTrackDetails==='function'){
+          ensureTrackDetails(hotTracks[0],true).catch(()=>{});
+        }
       }catch(e){
         hotLoading=false; hotFailed=true;
         console.error('hot chart failed',e);
@@ -4669,6 +4712,15 @@
 
       dom.deletePlaylistBtn.addEventListener('click',deleteSelectedPlaylist);
       dom.newPlaylistBtn.addEventListener('click',openPlaylistModal);
+      const playAllPl=document.getElementById('playlist-play-all');
+      if(playAllPl)playAllPl.addEventListener('click',()=>{
+        const activeTab=document.querySelector('.playlist-tab.active')?.dataset.tab||'results';
+        if(activeTab==='results')return;
+        const list=getActiveList();
+        if(!list || !list.length){showToast(t('toastPlaylistEmpty'));return;}
+        unlockAudioInGesture();
+        playFromList(state.playContext.type,0,state.playContext.playlistId);
+      });
       dom.importPlaylistBtn.addEventListener('click',()=>dom.importPlaylistInput.click());
       dom.importPlaylistInput.addEventListener('change',handleImportPlaylistFile);
       dom.exportPlaylistBtn.addEventListener('click',exportPlaylistData);
@@ -4750,7 +4802,7 @@
       const subtitle=document.getElementById('mobile-subtitle');
       if(sub){
         sub.classList.toggle('show',view!=='player');
-        if(subtitle)subtitle.textContent=view==='hot'?'热歌榜':(view==='playlist'?'歌单':'');
+        if(subtitle)subtitle.textContent=view==='hot'?'热歌榜':(view==='playlist'?'自建歌单':'');
       }
       document.querySelectorAll('.mobile-tab').forEach(t=>{
         t.classList.toggle('active',t.dataset.view===view);
