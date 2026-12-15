@@ -1425,16 +1425,18 @@
     }
 
     @media (max-width:768px){
-      html,body{height:auto;overflow-x:hidden;overflow-y:auto;}
+      /* 锁死一屏：body 不滚动，所有面板高度由 flex 精确分配 */
+      html,body{height:100dvh;overflow:hidden;}
       body{padding-bottom:0;}
       canvas#bg-canvas{position:fixed;}
 
       .app{
         margin:0;
-        height:auto;
-        min-height:100dvh;
-        padding:calc(env(safe-area-inset-top,0px) + 10px) 12px calc(80px + env(safe-area-inset-bottom,0px));
-        gap:10px;
+        height:100dvh;
+        min-height:0;
+        /* 底部留 tabbar 高度，保证内容不被遮挡 */
+        padding:calc(env(safe-area-inset-top,0px) + 10px) 12px calc(62px + env(safe-area-inset-bottom,0px));
+        gap:8px;
         border-radius:0;
         border:none;
         box-shadow:none;
@@ -1521,14 +1523,16 @@
       }
       .mobile-result-more:disabled{opacity:.45;cursor:default;border-color:rgba(255,255,255,0.12);color:var(--text-sub);background:transparent;}
 
-      /* 关键：layout 改为堆叠但由 JS 控制单视图显示 */
+      /* 关键：layout 占满 header 之外的剩余空间，由 JS 控制单视图显示 */
       .layout{
+        flex:1;
+        min-height:0;
         display:flex;
         flex-direction:column;
-        gap:10px;
-        min-height:auto;
+        gap:0;
+        overflow:hidden;
       }
-      .layout .panel{display:none;width:100%;}
+      .layout .panel{display:none;width:100%;height:100%;min-height:0;}
       .layout[data-view="player"] .player-panel,
       .layout[data-view="search"] .search-panel,
       .layout[data-view="hot"] .hot-panel,
@@ -1538,7 +1542,7 @@
       .app{overflow:hidden;}
       .app > footer{display:none;}
       .player-panel{
-        height:calc(100dvh - 178px);
+        height:100%;
         min-height:0;
         padding:12px 14px;
         border-radius:20px;
@@ -1685,9 +1689,9 @@
         width:60%;height:60%;display:block;flex:none;margin:0;
       }
 
-      /* 搜索页 / 歌单页：占满可用高度，内部滚动 */
+      /* 搜索页 / 歌单页 / 热歌榜：占满可用高度，内部列表滚动 */
       .search-panel,.playlist-panel,.hot-panel{
-        height:calc(100dvh - 178px);
+        height:100%;
         min-height:0;
         padding:14px;
         border-radius:20px;
