@@ -528,20 +528,85 @@
       flex-shrink: 0;
       position: relative;
     }
-    .cover-wrapper img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: none;
+    /* ===== 黑胶唱片封面 ===== */
+    .vinyl-scene{
+      position:absolute;inset:0;overflow:hidden;
+      display:flex;align-items:center;justify-content:center;
+      background:radial-gradient(circle at 50% 35%,#2a1520,#120a14 70%,#0a0710);
     }
-    .cover-wrapper img.vinyl{
-      border-radius:50%;
+    .vinyl-glow{
+      position:absolute;width:78%;height:78%;border-radius:50%;
+      background:radial-gradient(circle,rgba(245,200,76,0.18),transparent 68%);
+      filter:blur(14px);
+    }
+    .vinyl-bg{
+      position:absolute;inset:-18%;
+      background-size:cover;background-position:center;
+      filter:blur(20px) brightness(0.55) saturate(1.15);
+      opacity:0;transform:scale(1.06);transition:opacity .5s;
+    }
+    .vinyl-disc{
+      position:relative;width:82%;height:82%;border-radius:50%;
+      background:
+        repeating-radial-gradient(circle at 50% 50%,#0b0b0f 0,#0b0b0f 2px,#16161d 3px,#0b0b0f 4px),
+        radial-gradient(circle at 50% 50%,#050508 0,#1a1a22 72%,#050508 100%);
+      box-shadow:0 10px 26px rgba(0,0,0,0.85),inset 0 0 0 2px rgba(255,255,255,0.06);
+      display:flex;align-items:center;justify-content:center;
       will-change:transform;
     }
-    .cover-wrapper img.vinyl.spinning{
-      animation:vinyl-spin 6s linear infinite;
+    .vinyl-disc::after{
+      content:"";position:absolute;inset:0;border-radius:50%;
+      background:conic-gradient(from 0deg,transparent 0 62%,rgba(255,255,255,0.05) 68%,transparent 74%);
+      pointer-events:none;
     }
+    .vinyl-disc.spinning{animation:vinyl-spin 5s linear infinite;}
     @keyframes vinyl-spin{to{transform:rotate(360deg);}}
+    .vinyl-cover{
+      position:absolute;width:44%;height:44%;border-radius:50%;
+      object-fit:cover;display:none;
+      box-shadow:0 0 0 3px rgba(0,0,0,0.55),0 2px 10px rgba(0,0,0,0.7);
+    }
+    .vinyl-label{
+      position:absolute;width:44%;height:44%;border-radius:50%;display:none;
+      align-items:center;justify-content:center;
+      background:radial-gradient(circle at 35% 30%,#ff5a5a,#c81d1d 70%,#8d1010);
+      box-shadow:0 0 0 3px rgba(0,0,0,0.55),inset 0 0 16px rgba(0,0,0,0.35);
+    }
+    .label-note{font-size:1.5em;color:rgba(255,255,255,0.92);text-shadow:0 2px 6px rgba(0,0,0,0.5);}
+    .vinyl-hole{
+      position:absolute;width:7%;height:7%;border-radius:50%;
+      background:#0a0710;box-shadow:0 0 0 2px rgba(255,255,255,0.12),inset 0 0 4px #000;
+      z-index:3;
+    }
+    .vinyl-tonearm{
+      position:absolute;top:-2%;right:2%;width:8%;height:56%;
+      transform-origin:88% 8%;transform:rotate(30deg);
+      z-index:4;pointer-events:none;transition:transform .6s ease;
+    }
+    .vinyl-tonearm i{
+      position:absolute;top:0;right:38%;width:24%;height:100%;
+      background:linear-gradient(90deg,#e8e8ee,#9a9aa6);
+      border-radius:6px;box-shadow:0 3px 8px rgba(0,0,0,0.6);
+    }
+    .vinyl-tonearm i::after{
+      content:"";position:absolute;bottom:-6%;left:-22%;width:150%;height:12%;
+      background:#cfcfd8;border-radius:3px;box-shadow:0 2px 5px rgba(0,0,0,0.6);
+    }
+    .vinyl-scene.is-playing .vinyl-tonearm{transform:rotate(16deg);}
+    .vinyl-notes{
+      position:absolute;inset:0;pointer-events:none;z-index:5;
+      color:rgba(245,200,76,0.85);font-size:clamp(12px,4vw,18px);
+    }
+    .vinyl-notes span{position:absolute;opacity:0;text-shadow:0 2px 8px rgba(0,0,0,0.7);}
+    .vinyl-notes span:nth-child(1){left:6%;top:62%;animation:note-float 3.2s ease-in-out infinite;}
+    .vinyl-notes span:nth-child(2){right:8%;top:70%;animation:note-float 3.8s ease-in-out infinite .8s;}
+    .vinyl-notes span:nth-child(3){left:18%;top:16%;animation:note-float 4.2s ease-in-out infinite 1.6s;}
+    @keyframes note-float{
+      0%{opacity:0;transform:translateY(8px) scale(.85);}
+      25%{opacity:.9;}
+      75%{opacity:.9;}
+      100%{opacity:0;transform:translateY(-22px) scale(1.1);}
+    }
     .cover-placeholder {
       position: absolute;
       inset: 0;
@@ -1840,7 +1905,17 @@
           <div class="player-stage" id="player-stage">
             <div class="stage-page stage-cover">
               <div class="cover-wrapper">
-                <img id="cover-img" src="" alt="cover" />
+                <div class="vinyl-scene" id="vinyl-scene">
+                  <div class="vinyl-glow"></div>
+                  <div class="vinyl-bg" id="vinyl-bg"></div>
+                  <div class="vinyl-disc" id="vinyl-disc">
+                    <img id="cover-img" class="vinyl-cover" src="" alt="cover" />
+                    <div class="vinyl-label" id="vinyl-label"><span class="label-note">♪</span></div>
+                    <div class="vinyl-hole"></div>
+                  </div>
+                  <div class="vinyl-tonearm"><i></i></div>
+                  <div class="vinyl-notes" aria-hidden="true"><span>♪</span><span>♫</span><span>♩</span></div>
+                </div>
                 <div class="cover-placeholder">
                   <div class="cover-disc"></div>
                   <div data-i18n="coverHint">搜索并播放一首歌吧！</div>
@@ -2313,33 +2388,15 @@
 
     // 在用户手势内解锁音频自动播放权限（用一个静音短音频）
     let audioUnlocked=false;
-    let audioPriming=false; // 正在用静音片段解锁真实 audio 元素
-    const SILENT_CLIP='data:audio/wav;base64,UklGRsQPAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YaAPAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
     function unlockAudioInGesture(){
       try{
         const AC=window.AudioContext||window.webkitAudioContext;
         if(AC){const ac=new AC();if(ac.state==='suspended')ac.resume().catch(()=>{});}
-        const s=new Audio(SILENT_CLIP);
+        const s=new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=');
         s.volume=0;
         const p=s.play();
         if(p&&p.then)p.then(()=>{audioUnlocked=true;setTimeout(()=>{try{s.pause();}catch(e){}},4000);}).catch(()=>{});
       }catch(e){}
-    }
-    // 解锁真实的 <audio> 元素：在用户手势同步栈内 play 一次静音片段。
-    // 只有真实元素被手势激活，后续异步 play() 才不会被自动播放策略拦截。
-    function unlockAudioElement(){
-      try{
-        if(!dom.audio)return;
-        audioPriming=true;
-        dom.audio.muted=true;
-        // 若当前没有可播放源，用静音片段占位；play() 在手势栈内执行即完成授权
-        if(!dom.audio.src || dom.audio.ended){
-          dom.audio.src=SILENT_CLIP;
-        }
-        const p=dom.audio.play();
-        if(p&&p.catch)p.catch(()=>{}).finally(()=>{audioPriming=false;});
-        else audioPriming=false;
-      }catch(e){audioPriming=false;}
     }
 
     const state = {
@@ -2906,6 +2963,39 @@
     function coverUrl(track){
       const c=track && track.cover;
       return (typeof c==='string' && c.trim()) ? c.replace(/^http:/,'https:') : DEFAULT_COVER;
+    }
+    // 黑胶唱片封面渲染：有封面放中部+虚化背景，无封面显示红色中心
+    function renderVinyl(track){
+      if(!dom.vinylScene)return;
+      const c=track && track.cover;
+      const hasCover=(typeof c==='string' && c.trim()) && c!==DEFAULT_COVER;
+      const url=hasCover?c.replace(/^http:/,'https:'):'';
+      // 中部封面 / 红色中心
+      dom.coverImg.onerror=()=>{
+        // 真实封面加载失败 → 退回红色中心
+        dom.coverImg.style.display='none';
+        if(dom.vinylBg)dom.vinylBg.style.opacity='0';
+        if(dom.vinylLabel)dom.vinylLabel.style.display='flex';
+      };
+      if(hasCover){
+        dom.coverImg.src=url;
+        dom.coverImg.style.display='block';
+        if(dom.vinylLabel)dom.vinylLabel.style.display='none';
+        if(dom.vinylBg){dom.vinylBg.style.backgroundImage=`url("${url}")`;dom.vinylBg.style.opacity='1';}
+      }else{
+        dom.coverImg.removeAttribute('src');
+        dom.coverImg.style.display='none';
+        if(dom.vinylLabel)dom.vinylLabel.style.display='flex';
+        if(dom.vinylBg)dom.vinylBg.style.opacity='0';
+      }
+      // 播放旋转态
+      if(dom.vinylDisc)dom.vinylDisc.classList.toggle('spinning',!!state.isPlaying);
+      if(dom.vinylScene)dom.vinylScene.classList.toggle('is-playing',!!state.isPlaying);
+      if(dom.coverPlaceholder)dom.coverPlaceholder.style.display='none';
+    }
+    function setVinylSpinning(on){
+      if(dom.vinylDisc)dom.vinylDisc.classList.toggle('spinning',!!on);
+      if(dom.vinylScene)dom.vinylScene.classList.toggle('is-playing',!!on);
     }
 
     // JOOX 搜索
@@ -3476,14 +3566,13 @@
       dom.audio.addEventListener('error',()=>{
         // 切歌时中断旧请求也可能触发 error，延迟确认，避免误恢复、重复起播
         setTimeout(()=>{
-          if(audioPriming)return; // 静音解锁片段的错误忽略
           if(state.currentTrack && !recovering && dom.audio.error && dom.audio.networkState===HTMLMediaElement.NETWORK_NO_SOURCE){
             recoverCurrentTrack('media-error');
           }
         },900);
       });
       dom.audio.addEventListener('stalled',()=>{
-        if(audioPriming || !state.currentTrack || recovering || dom.audio.paused) return;
+        if(!state.currentTrack || recovering || dom.audio.paused) return;
         setTimeout(()=>{
           const pos=dom.audio.currentTime||0;
           if(Math.abs(pos-lastAudioProgressPos)<0.2 && Date.now()-lastAudioProgressAt>2000){
@@ -3550,21 +3639,7 @@
           dom.trackQualityPill.style.display = 'none';
         }
 
-        const url=coverUrl(track);
-        // 封面加载失败时回退到卡通默认封面（避免显示破图/alt）
-        dom.coverImg.onerror=()=>{
-          if(dom.coverImg.src!==DEFAULT_COVER){
-            dom.coverImg.onerror=null;dom.coverImg.src=DEFAULT_COVER;
-            dom.coverImg.classList.add('vinyl');
-            dom.coverImg.classList.toggle('spinning',!!state.isPlaying);
-          }
-        };
-        dom.coverImg.src=url;
-        // 默认封面是黑胶唱片，播放时旋转
-        dom.coverImg.classList.toggle('vinyl',url===DEFAULT_COVER);
-        dom.coverImg.classList.toggle('spinning',url===DEFAULT_COVER && state.isPlaying);
-        dom.coverImg.style.display='block';
-        dom.coverPlaceholder.style.display='none';
+        renderVinyl(track);
       };
 
       dom.playerStatus.textContent=t('playerStatusLoading');
@@ -3574,77 +3649,60 @@
       renderLyrics();
       updateMainFavButton();
 
-      // ===== 关键：在用户手势的同步调用栈内解锁 dom.audio 本身 =====
-      // iOS/Chrome 策略：play() 必须在手势栈内首次调用，元素才会被标记为"已获用户授权"。
-      // 用一个静音短音频立即 play，让这个真实的 audio 元素获得播放权限，
-      // 之后异步换上真实 src 再 play() 就不会被拦截（无需用户二次点击）。
-      try{
-        unlockAudioElement();
-      }catch(e){}
-
       setPlayLoading(true);
 
-      // 同步快路径：详情已缓存（连播/预取场景）时直接设 src 并 play
-      if(track.detailsLoaded && track.audioUrl){
-        audioPriming=false; // 马上要播真实音频，结束解锁标记
-        dom.audio.src=track.audioUrl;
-        dom.audio.muted=!!state.muted;
-        const syncP=dom.audio.play();
-        if(syncP && typeof syncP.catch==='function')syncP.catch(e=>console.warn('sync play rejected',e));
-        state.isPlaying=true;
-        setPlayIcon(true);
-        dom.playerStatus.textContent=t('playerStatusPlaying');
-        setupMediaSession(track);
-        renderMiniSearchList();
-        renderPlaylistList();
-        prefetchNextTrack();
-        return;
-      }
-
-      try{
-        await ensureTrackDetails(track);
-        if(isStale())return;
-        applyUI();
-        state.lyricLines = track.lrc ? parseLRC(track.lrc) : [];
-        renderLyrics();
-        if(!track.audioUrl){
-          audioPriming=false;
+      // 详情未缓存时才需等待网络；已缓存（连播/预取）直接往下走，保证 play 紧跟调用栈
+      if(!(track.detailsLoaded && track.audioUrl)){
+        try{
+          await ensureTrackDetails(track);
+        }catch(e){
+          if(isStale())return;
           showToast(t('toastPlayError'));
           dom.playerStatus.textContent=t('playerStatusIdle');
           setPlayIcon(false);
           return;
         }
-        audioPriming=false; // 马上要播真实音频，结束解锁标记
-        dom.audio.src=track.audioUrl;
-        dom.audio.load();
-        dom.audio.muted=!!state.muted;
-        // 元素已在手势内解锁，这里 async play 一般可成功；失败则静音重试一次
-        try{
-          await dom.audio.play();
-        }catch(e1){
-          if(isStale())return;
-          dom.audio.muted=true;
-          try{
-            await dom.audio.play();
-            dom.audio.muted=!!state.muted;
-          }catch(e2){
-            dom.audio.muted=!!state.muted;
-            throw e2;
-          }
-        }
         if(isStale())return;
+        applyUI();
+        state.lyricLines = track.lrc ? parseLRC(track.lrc) : [];
+        renderLyrics();
+      }
+
+      if(!track.audioUrl){
+        if(isStale())return;
+        showToast(t('toastPlayError'));
+        dom.playerStatus.textContent=t('playerStatusIdle');
+        setPlayIcon(false);
+        return;
+      }
+
+      // 唯一的播放入口：只设一次 src、只调一次 play（带静音重试），避免双重 play 竞态
+      dom.audio.src=track.audioUrl;
+      dom.audio.muted=true; // 静音启动更容易通过自动播放策略
+      let played=false;
+      try{
+        await dom.audio.play();
+        played=true;
+      }catch(e1){
+        if(isStale())return;
+        // 静音也被拒：等待一个短暂的用户手势再试（点播放按钮即可），不再无条件重试
+        played=false;
+      }
+      if(isStale())return;
+      dom.audio.muted=!!state.muted;
+
+      if(played){
+        // play/pause 事件会同步图标；这里兜底确保状态一致
         state.isPlaying=true;
         setPlayIcon(true);
         dom.playerStatus.textContent=t('playerStatusPlaying');
         setupMediaSession(track);
         prefetchNextTrack();
-      }catch(e){
-        if(isStale())return;
-        audioPriming=false;
-        console.error(e);
-        showToast(t('toastPlayError'));
-        dom.playerStatus.textContent=t('playerStatusIdle');
+      }else{
+        state.isPlaying=false;
         setPlayIcon(false);
+        dom.playerStatus.textContent=t('playerStatusIdle');
+        showToast('点播放按钮继续播放');
       }
 
       renderMiniSearchList();
@@ -4315,6 +4373,10 @@
 
       dom.coverImg=$('cover-img');
       dom.coverPlaceholder=document.querySelector('.cover-placeholder');
+      dom.vinylScene=$('vinyl-scene');
+      dom.vinylDisc=$('vinyl-disc');
+      dom.vinylBg=$('vinyl-bg');
+      dom.vinylLabel=$('vinyl-label');
       dom.trackTitle=$('track-title');
       dom.trackArtist=$('track-artist');
       dom.trackSourcePill=$('track-source-pill');
@@ -4481,20 +4543,18 @@
         if(!dom.audio.paused) markAudioProgress(cur);
       });
       dom.audio.addEventListener('play',()=>{
-        if(audioPriming)return; // 静音解锁片段不触发状态变化
         state.isPlaying=true;
         setPlayIcon(true);
-        if(dom.coverImg && dom.coverImg.classList.contains('vinyl'))dom.coverImg.classList.add('spinning');
+        setVinylSpinning(true);
         dom.playerStatus.textContent=t('playerStatusPlaying');
         if('mediaSession' in navigator){
           try{ navigator.mediaSession.playbackState='playing'; }catch(e){}
         }
       });
       dom.audio.addEventListener('pause',()=>{
-        if(audioPriming)return;
         state.isPlaying=false;
         setPlayIcon(false);
-        if(dom.coverImg)dom.coverImg.classList.remove('spinning');
+        setVinylSpinning(false);
         dom.playerStatus.textContent=t('playerStatusPaused');
         audioLevel = 0;
         if('mediaSession' in navigator){
@@ -4503,7 +4563,6 @@
       });
       dom.audio.addEventListener('ended',()=>{
         // 静音解锁片段结束，忽略，不触发连播
-        if(audioPriming)return;
         audioLevel = 0;
         if('mediaSession' in navigator){
           try{ navigator.mediaSession.playbackState='none'; }catch(e){}
