@@ -297,7 +297,7 @@
       box-shadow: none;
     }
     .btn:active {
-      transform: translateY(1px) scale(.97);
+      /* 去掉点击位移/缩放反馈动效 */
       box-shadow: 0 4px 10px rgba(0,0,0,0.85);
     }
     .btn-icon {
@@ -892,7 +892,7 @@
     }
     .lyrics-line {
       font-family: system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-      font-size:17px;
+      font-size:16px;
       color:rgba(196,199,235,0.78);
       margin:4px 0;
       opacity:0.52;
@@ -1047,7 +1047,7 @@
       transition:transform .15s,background .2s,color .2s,border-color .2s;
     }
     .playmode-btn svg{width:26px;height:26px;display:block;}
-    .playmode-btn:active{transform:scale(0.92);}
+    .playmode-btn:active{opacity:0.85;}
     .playmode-btn.active {
       background:rgba(245,200,76,0.16);
       color:var(--accent-strong);
@@ -1643,17 +1643,16 @@
         min-height:0;
         max-height:none;
         margin:0;
-        border-radius:14px;
         overflow-y:auto;
-        background:rgba(5,7,22,0.4);
-        border:1px solid rgba(255,255,255,0.06);
+        background:transparent; /* 去掉内部背景 */
+        border:none;            /* 去掉内部边框 */
       }
       .player-panel .lyrics-container::before,
       .player-panel .lyrics-container::after{display:none;}
       .player-panel .lyrics-inner{padding:12px 10px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;min-height:100%;}
       .player-panel .lyrics-title-line{display:none;}
       .player-panel .lyrics-empty{font-size:13px;line-height:1.5;text-align:center;padding:0 10px;}
-      .player-panel .lyrics-line{font-size:16px;line-height:1.6;opacity:.4;transition:opacity .2s,transform .2s;white-space:nowrap;}
+      .player-panel .lyrics-line{font-size:15px;line-height:1.6;opacity:.4;transition:opacity .2s,transform .2s;white-space:nowrap;}
       .player-panel .lyrics-line.active{opacity:1;transform:scale(1.05);color:rgba(190,180,255,0.9);}
       /* 逐字点亮（方案B 霓虹青紫），优先级高于上方基础 .ch.lit */
       .player-panel .lyrics-line .ch.lit{
@@ -1673,8 +1672,8 @@
         background:transparent; /* 去掉内部背景 */
       }
       .player-panel.lyrics-immersive .stage-lyrics .lyrics-inner{padding:18px 12px 80px;gap:14px;}
-      .player-panel.lyrics-immersive .stage-lyrics .lyrics-line{font-size:19px;line-height:1.7;}
-      .player-panel.lyrics-immersive .stage-lyrics .lyrics-line.active{font-size:21px;}
+      .player-panel.lyrics-immersive .stage-lyrics .lyrics-line{font-size:17px;line-height:1.7;}
+      .player-panel.lyrics-immersive .stage-lyrics .lyrics-line.active{font-size:19px;}
       /* player-main 脱离文档流，让歌词占满；透传点击给歌词，仅按钮可点 */
       .player-panel.lyrics-immersive .player-main{
         position:absolute;left:0;right:0;bottom:14px;
@@ -4980,20 +4979,29 @@
       };
       if(stage){
         let stageScrollTimer=null;
+        let lastStageIdx=0;
         stage.addEventListener('scroll',()=>{
+          // 滑动过程中不切换沉浸式布局：layout 突变会打断滚动手势，造成封面抖动。
+          // 只做轻量的圆点更新，等滚动停止后再 applyStageMode。
           const idx=Math.round(stage.scrollLeft/stage.clientWidth);
-          applyStageMode(idx);
+          dots.forEach((d,i)=>d.classList.toggle('active',i===idx));
+          clearTimeout(stageScrollTimer);
+          stageScrollTimer=setTimeout(()=>{
+            if(lastStageIdx!==idx){lastStageIdx=idx;applyStageMode(idx);}
+          },140);
         },{passive:true});
         dots.forEach((d,i)=>{
           d.style.cursor='pointer';
           d.addEventListener('click',()=>{
-            stage.scrollTo({left:i*stage.clientWidth,behavior:'smooth'});
+            lastStageIdx=i;
+            stage.scrollTo({left:i*stage.clientWidth,behavior:'auto'});
             applyStageMode(i);
           });
         });
         // 播放新歌时回封面页
         window._mobileStageToCover=()=>{
-          stage.scrollTo({left:0,behavior:'smooth'});
+          lastStageIdx=0;
+          stage.scrollTo({left:0,behavior:'auto'});
           applyStageMode(0);
         };
       }
@@ -5155,7 +5163,7 @@
       try{const lg=localStorage.getItem('pikachu-music-lang'); if(lg)state.language=lg;}catch(e){}
       loadLibraryFromStorage();
       setupParticles();
-      setupRipple();
+      // setupRipple(); // 已去掉点击水波纹反馈动效
       setupEvents();
       setLanguage(state.language);
       renderPlaylistOptions();
