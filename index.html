@@ -904,9 +904,10 @@
     .lyrics-line.active {
       opacity:1;
       transform:scale(1.14);
-      color:rgba(190,180,255,0.9);
+      /* 整句不高亮：保持暗色，只让唱到的字(.ch.lit)点亮，无背景层 */
+      color:rgba(196,199,235,0.5);
     }
-    .lyrics-line .ch{transition:color .14s ease,text-shadow .14s ease;}
+    .lyrics-line .ch{transition:color .1s linear,text-shadow .1s linear;}
     .lyrics-line .ch.lit{
       color:#b6a0ff;
       text-shadow:0 0 10px rgba(150,120,255,0.95),0 0 20px rgba(110,220,255,0.6);
@@ -1653,7 +1654,7 @@
       .player-panel .lyrics-title-line{display:none;}
       .player-panel .lyrics-empty{font-size:13px;line-height:1.5;text-align:center;padding:0 10px;}
       .player-panel .lyrics-line{font-size:15px;line-height:1.6;opacity:.4;transition:opacity .2s,transform .2s;white-space:nowrap;}
-      .player-panel .lyrics-line.active{opacity:1;transform:scale(1.05);color:rgba(190,180,255,0.9);}
+      .player-panel .lyrics-line.active{opacity:1;transform:scale(1.05);color:rgba(196,199,235,0.5);}
       /* 逐字点亮（方案B 霓虹青紫），优先级高于上方基础 .ch.lit */
       .player-panel .lyrics-line .ch.lit{
         color:#b6a0ff;
@@ -1765,12 +1766,16 @@
         position:sticky;bottom:0;z-index:3;
         flex-direction:row;align-items:center;gap:8px;
         padding:10px 4px 4px;margin-top:6px;
+        min-width:0;max-width:100%;
         background:linear-gradient(180deg,rgba(8,10,26,0),rgba(8,10,26,0.98) 24%);
         flex-wrap:wrap;
       }
       .playlist-select-row select{
-        flex:1 1 100%;min-height:44px;padding:0 36px 0 14px;font-size:16px;
+        /* 限制宽度，避免过长歌单名把下拉框撑宽、挤掉右侧按钮 */
+        flex:1 1 100%;width:100%;min-width:0;max-width:100%;
+        min-height:44px;padding:0 36px 0 14px;font-size:16px;
         border-radius:12px;
+        white-space:nowrap;text-overflow:ellipsis;
         appearance:none;-webkit-appearance:none;
         background-color:rgba(10,14,34,0.92);
         background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffd86b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>");
@@ -3571,7 +3576,9 @@
       const start=lines[idx].time;
       const next=lines[idx+1];
       const span=(next?next.time:start+3)-start;
-      const progress=span>0?Math.max(0,Math.min(1,(time-start)/span)):1;
+      // 在本句时间窗的 82% 处点亮完整句，剩余留给句间/间奏，避免唱完还在慢慢亮或点亮过快
+      const raw=span>0?(time-start)/span:1;
+      const progress=Math.max(0,Math.min(1,raw/0.82));
       const litCount=Math.round(progress*chars.length);
       chars.forEach((c,j)=>c.classList.toggle('lit',j<litCount));
     }
@@ -3674,18 +3681,22 @@
       if(recovering) return;
       const track=state.currentTrack;
       if(!track) return;
+      const myGen=playGeneration;
       recovering=true;
       try{
         console.warn('recovering audio:',reason);
-        // 强制重新解析详情，刷新可能已过期的 vkey 直链
-        track.detailsLoaded=false;
-        track.audioUrl=null;
-        const myGen=playGeneration;
-        await ensureTrackDetails(track);
-        if(myGen!==playGeneration || state.currentTrack!==track)return; // 切歌了，放弃恢复
-        if(!track.audioUrl){showToast('恢复失败，请重新点歌');return;}
+        // 用临时副本重新解析直链，避免污染列表里被复用/预取的 track 对象
+        const probe={...track,detailsLoaded:false,audioUrl:null,lrc:null};
+        await ensureTrackDetails(probe);
+        // 恢复期间一旦切歌（generation 变化或曲目变化），立即放弃，绝不动当前 audio
+        if(myGen!==playGeneration || state.currentTrack!==track)return;
+        if(!probe.audioUrl)return; // 解析失败：静默，用户可手动重新点歌
+        // 把新直链写回原 track，保证后续复用拿到可用链接
+        track.audioUrl=probe.audioUrl;
+        if(probe.lrc)track.lrc=probe.lrc;
+        track.detailsLoaded=true;
         dom.audio.loop=false;
-        dom.audio.src=track.audioUrl;
+        dom.audio.src=probe.audioUrl;
         try{
           dom.audio.muted=true;
           await dom.audio.play();
@@ -3694,12 +3705,15 @@
           dom.audio.muted=state.muted;
           await dom.audio.play();
         }
-        if(myGen!==playGeneration)return;
+        if(myGen!==playGeneration || state.currentTrack!==track){
+          // 恢复期间已切歌：撤掉刚设的旧歌源，避免把旧声音带回
+          try{dom.audio.pause();dom.audio.removeAttribute('src');dom.audio.load();}catch(e2){}
+          return;
+        }
         setupMediaSession(track);
-        showToast('已恢复播放');
       }catch(e){
         console.error('recover failed',e);
-        showToast('恢复失败，请重新点歌');
+        // 静默失败，不再弹误导性的「恢复失败」提示
       }finally{
         recovering=false;
       }
@@ -3720,7 +3734,9 @@
       // 音频加载失败或长时间卡顿，重新解析直链
       dom.audio.addEventListener('error',()=>{
         // 切歌时中断旧请求也可能触发 error，延迟确认，避免误恢复、重复起播
+        const genOnError=playGeneration;
         setTimeout(()=>{
+          if(genOnError!==playGeneration)return; // 期间已切歌，忽略旧错误
           if(state.currentTrack && !recovering && dom.audio.error && dom.audio.networkState===HTMLMediaElement.NETWORK_NO_SOURCE){
             recoverCurrentTrack('media-error');
           }
@@ -3760,8 +3776,13 @@
       if(!track)return;
       const myGen=++playGeneration;
       const isStale=()=>myGen!==playGeneration;
-      // 切歌：先停掉当前音频，避免与上一首叠加播放
-      try{dom.audio.pause();dom.audio.currentTime=0;}catch(e){}
+      // 切歌：先停掉当前音频并清空旧 src，避免解析新歌失败时残留上一首的声音
+      // （否则会出现「歌名/歌词是新歌，声音却是旧歌」的错位）
+      try{
+        dom.audio.pause();
+        dom.audio.removeAttribute('src');
+        dom.audio.load();
+      }catch(e){}
       state.currentTrack=track;
       state.playContext=context||state.playContext;
       // 移动端：从搜索/歌单点歌后自动回到播放主视图，并显示封面页
@@ -3933,17 +3954,19 @@
       }
       if(idx<0||idx>=list.length)idx=0;
 
-      if(state.playMode==='single' && direction==='next'){
+      // 播放模式（单曲/随机）只对自建歌单生效；其它来源一律列表顺序播放
+      const mode=(state.playContext.type==='playlist') ? state.playMode : 'list';
+      if(mode==='single' && direction==='next'){
         dom.audio.currentTime=0;
         dom.audio.play().catch(()=>{});
         return;
       }
-      if(state.playMode==='shuffle'){
+      if(mode==='shuffle'){
         if(list.length===1){
           idx=0;
         }else{
           let newIdx;
-          do{ newIdx=Math.floor(Math.random()*list.length); }while(newIdx===idx);
+          do{ newIdx=Math.random()*list.length|0; }while(newIdx===idx);
           idx=newIdx;
         }
       }else{
@@ -5150,7 +5173,8 @@
         const start=lines[idx].time;
         const next=lines[idx+1];
         const span=(next?next.time:start+3)-start;
-        const progress=span>0?Math.max(0,Math.min(1,(time-start)/span)):1;
+        const raw=span>0?(time-start)/span:1;
+        const progress=Math.max(0,Math.min(1,raw/0.82));
         const litCount=Math.round(progress*chars.length);
         chars.forEach((c,j)=>c.classList.toggle('lit',j<litCount));
       }
