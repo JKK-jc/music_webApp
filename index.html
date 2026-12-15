@@ -545,22 +545,34 @@
       filter:blur(20px) brightness(0.5) saturate(1.2);
       opacity:0;transform:scale(1.06);transition:opacity .5s;
     }
-    .vinyl-disc{
+    /* 固定外框：投影与环境高光放在这里，不随唱片旋转（消除旋转投影造成的整块抖动） */
+    .vinyl-disc-frame{
       position:relative;width:82%;height:82%;border-radius:50%;
+      box-shadow:0 10px 26px rgba(0,0,0,0.85),inset 0 0 0 2px rgba(255,255,255,0.06);
+      display:flex;align-items:center;justify-content:center;
+    }
+    .vinyl-disc-frame::after{
+      content:"";position:absolute;inset:0;border-radius:50%;
+      background:conic-gradient(from 0deg,transparent 0 60%,rgba(180,218,255,0.13) 68%,transparent 76%);
+      pointer-events:none;z-index:4;
+    }
+    .vinyl-disc{
+      position:relative;width:100%;height:100%;border-radius:50%;
       background:
         repeating-radial-gradient(circle at 50% 50%,#0b0b0f 0,#0b0b0f 2px,#16161d 3px,#0b0b0f 4px),
         radial-gradient(circle at 50% 50%,#050508 0,#1a1a22 72%,#050508 100%);
-      box-shadow:0 10px 26px rgba(0,0,0,0.85),inset 0 0 0 2px rgba(255,255,255,0.06);
       display:flex;align-items:center;justify-content:center;
+      /* 锁定为整数像素合成层 + 固定圆心，避免旋转时亚像素采样抖动 */
+      transform:translateZ(0) rotate(0deg);
+      transform-origin:50% 50%;
+      backface-visibility:hidden;
       will-change:transform;
     }
-    .vinyl-disc::after{
-      content:"";position:absolute;inset:0;border-radius:50%;
-      background:conic-gradient(from 0deg,transparent 0 60%,rgba(180,218,255,0.13) 68%,transparent 76%);
-      pointer-events:none;
-    }
     .vinyl-disc.spinning{animation:vinyl-spin 5s linear infinite;}
-    @keyframes vinyl-spin{to{transform:rotate(360deg);}}
+    @keyframes vinyl-spin{
+      from{transform:translateZ(0) rotate(0deg);}
+      to{transform:translateZ(0) rotate(360deg);}
+    }
     .vinyl-cover{
       position:absolute;width:44%;height:44%;border-radius:50%;
       object-fit:cover;display:none;
@@ -1918,10 +1930,12 @@
                 <div class="vinyl-scene" id="vinyl-scene">
                   <div class="vinyl-glow"></div>
                   <div class="vinyl-bg" id="vinyl-bg"></div>
-                  <div class="vinyl-disc" id="vinyl-disc">
-                    <img id="cover-img" class="vinyl-cover" src="" alt="cover" />
-                    <div class="vinyl-label" id="vinyl-label"><span class="label-note">♪</span></div>
-                    <div class="vinyl-hole"></div>
+                  <div class="vinyl-disc-frame">
+                    <div class="vinyl-disc" id="vinyl-disc">
+                      <img id="cover-img" class="vinyl-cover" src="" alt="cover" />
+                      <div class="vinyl-label" id="vinyl-label"><span class="label-note">♪</span></div>
+                      <div class="vinyl-hole"></div>
+                    </div>
                   </div>
                   <div class="vinyl-tonearm"><i></i></div>
                   <div class="vinyl-notes" aria-hidden="true"><span>♪</span><span>♫</span><span>♩</span></div>
