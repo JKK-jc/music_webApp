@@ -994,12 +994,16 @@
       overflow:hidden;
       text-overflow:ellipsis;
     }
+    /* 桌面端：歌单管理条置顶（方案三为移动端布局，桌面保持顶部选择习惯） */
+    .playlist-bar{order:-1;}
     .playlist-select-row {
       display:flex;
       flex-direction:column;
       align-items:stretch;
       gap:5px;
+      order:-2;
     }
+    .playlist-new-btn{flex:0 0 auto;}
     .playlist-select-tools,
     .playlist-file-actions {
       display:flex;
@@ -1703,30 +1707,58 @@
       .btn{min-height:44px;}
       .btn-icon{width:44px;height:44px;}
 
-      /* 自建歌单页工具栏：整齐的两行布局，统一间距与按钮尺寸 */
+      /* ===== 自建歌单页：方案三（上=播放模式，下=歌单管理，列表最大化） ===== */
       .playlist-bar{
-        gap:10px;padding:12px;margin:0 6px 10px;
+        order:-1;
+        gap:10px;padding:10px 12px;margin:0 0 8px;
         border-radius:16px;
         background:rgba(5,7,22,0.55);
         border:1px solid rgba(255,255,255,0.08);
       }
-      .playlist-top-row{padding-bottom:2px;}
-      .playlist-info{font-size:13px;color:var(--text-main);font-weight:600;}
-      .playmode-row{gap:10px;padding-left:0;}
-      .playlist-select-row{gap:10px;}
-      .playlist-select-tools{gap:10px;}
-      .playlist-select-tools select{
-        flex:1 1 100%;
-        min-height:46px;padding:0 14px;font-size:14px;
-        border-radius:12px;
+      .playlist-top-row{padding-bottom:0;}
+      .playlist-info{font-size:18px;font-weight:700;color:var(--text-main);}
+      .playlist-new-btn{
+        flex:0 0 auto;min-height:36px;padding:0 14px;font-size:13px;
+        border-radius:999px;background:linear-gradient(135deg,#ffd86b,#f5a623);
+        color:#231b08;font-weight:700;border:none;
       }
-      .playlist-file-actions{gap:8px;display:grid;grid-template-columns:repeat(3,1fr);}
+      /* tab 加大：窄屏隐藏标题文字只留图标 */
+      .playlist-panel .panel-header{gap:8px;}
+      .playlist-panel .panel-title{flex-shrink:0;}
+      .playlist-panel .panel-title span:not(.icon){display:none;}
+      .playlist-tabs{flex:1;padding:4px;font-size:14px;}
+      .playlist-tab{flex:1;padding:10px 8px;font-size:14px;white-space:nowrap;}
+      /* 播放模式独立一行，标签化 */
+      .playmode-row{gap:8px;padding-left:0;flex-wrap:wrap;}
+      .playmode-btn{
+        width:auto;height:32px;padding:0 12px;border-radius:999px;gap:5px;
+        font-size:12px;background:rgba(10,12,32,0.9);
+      }
+      .playmode-btn::after{
+        content:attr(title);font-size:12px;color:inherit;
+      }
+      .playmode-btn svg{width:16px;height:16px;}
+      /* 底部歌单管理条：固定在列表下方，不随列表滚动 */
+      .playlist-select-row{
+        order:2;
+        position:sticky;bottom:0;z-index:3;
+        flex-direction:row;align-items:center;gap:8px;
+        padding:10px 4px 4px;margin-top:6px;
+        background:linear-gradient(180deg,rgba(8,10,26,0),rgba(8,10,26,0.98) 24%);
+        flex-wrap:wrap;
+      }
+      .playlist-select-row select{
+        flex:1 1 100%;min-height:40px;padding:0 12px;font-size:13px;
+        border-radius:10px;
+      }
+      .playlist-file-actions{
+        display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%;
+      }
       .playlist-file-actions .btn{
-        min-height:44px;padding:0 6px;font-size:13px;
-        border-radius:12px;
+        min-height:42px;padding:0 4px;font-size:12px;border-radius:10px;
       }
-      #add-current-btn{border-radius:12px;font-size:22px;flex:0 0 46px;width:46px;}
-      #delete-playlist-btn{border-radius:12px;font-size:13px;flex:0 0 auto;padding:0 14px;}
+      #add-current-btn{border-radius:10px;font-size:12px;flex:none;width:auto;padding:0 4px;}
+      #delete-playlist-btn{border-radius:10px;font-size:12px;flex:none;padding:0 4px;}
       .track-actions{gap:8px;}
       .track-actions .btn-icon{width:40px;height:40px;}
       .track-item{padding:10px 10px;margin-bottom:8px;gap:10px;}
@@ -1741,9 +1773,12 @@
         display:flex;
         height:calc(62px + env(safe-area-inset-bottom,0px));
         padding-bottom:env(safe-area-inset-bottom,0px);
-        background:rgba(8,10,26,0.94);
+        /* 半透明渐变：让底层粒子/背景透出，避免底部出现纯黑块 */
+        background:linear-gradient(180deg,rgba(10,13,32,0.72),rgba(6,8,20,0.55));
         backdrop-filter:blur(18px);
+        -webkit-backdrop-filter:blur(18px);
         border-top:1px solid rgba(255,255,255,0.12);
+        box-shadow:0 -6px 24px rgba(0,0,0,0.35);
       }
       .mobile-tab{
         flex:1;
@@ -2027,28 +2062,26 @@
           <div class="playlist-bar">
             <div class="playlist-top-row">
               <span id="playlist-info" class="playlist-info"></span>
-              <div class="playmode-row">
-                <button class="playmode-btn active ripple-target" data-mode="list" title="列表循环"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></button>
-                <button class="playmode-btn ripple-target" data-mode="single" title="单曲循环"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H11"/><path d="M11 15l-2 2 2 2" stroke-width="1.8"/></svg></button>
-                <button class="playmode-btn ripple-target" data-mode="shuffle" title="随机播放"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg></button>
-              </div>
+              <button id="new-playlist-btn" class="btn btn-secondary ripple-target playlist-new-btn" data-i18n="newPlaylist">＋ 新建</button>
             </div>
-            <div id="playlist-select-row" class="playlist-select-row" style="display:none;">
-              <div class="playlist-select-tools">
-                <select id="playlist-select"></select>
-                <button id="add-current-btn" class="btn btn-secondary btn-icon ripple-target" title="把当前歌曲加入歌单">＋</button>
-                <button id="delete-playlist-btn" class="btn btn-ghost ripple-target" data-i18n="deletePlaylist">删除歌单</button>
-              </div>
-              <div class="playlist-file-actions">
-                <button id="new-playlist-btn" class="btn btn-ghost ripple-target" data-i18n="newPlaylist">新建歌单</button>
-                <button id="import-playlist-btn" class="btn btn-ghost ripple-target" data-i18n="importPlaylist">导入歌单</button>
-                <button id="export-playlist-btn" class="btn btn-ghost ripple-target" data-i18n="exportPlaylist">导出歌单</button>
-                <input id="import-playlist-input" type="file" accept="application/json,.json" style="display:none;" />
-              </div>
+            <div class="playmode-row">
+              <button class="playmode-btn active ripple-target" data-mode="list" title="列表循环"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></button>
+              <button class="playmode-btn ripple-target" data-mode="single" title="单曲循环"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H11"/><path d="M11 15l-2 2 2 2" stroke-width="1.8"/></svg></button>
+              <button class="playmode-btn ripple-target" data-mode="shuffle" title="随机播放"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg></button>
             </div>
           </div>
           <div id="playlist-list" class="playlist-list"></div>
           <button id="playlist-load-more" class="btn btn-secondary ripple-target playlist-load-more" style="display:none;">加载更多</button>
+          <div id="playlist-select-row" class="playlist-select-row" style="display:none;">
+            <select id="playlist-select"></select>
+            <div class="playlist-file-actions">
+              <button id="add-current-btn" class="btn btn-secondary ripple-target" title="把当前歌曲加入歌单">＋ 加入当前</button>
+              <button id="import-playlist-btn" class="btn btn-ghost ripple-target" data-i18n="importPlaylist">导入</button>
+              <button id="export-playlist-btn" class="btn btn-ghost ripple-target" data-i18n="exportPlaylist">导出</button>
+              <button id="delete-playlist-btn" class="btn btn-ghost ripple-target" data-i18n="deletePlaylist">删除</button>
+            </div>
+            <input id="import-playlist-input" type="file" accept="application/json,.json" style="display:none;" />
+          </div>
         </div>
       </section>
 
