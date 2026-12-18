@@ -2497,6 +2497,7 @@
     const PRIME_CLIP='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
     function unlockAudioInGesture(){
       try{
+        setAudioSessionPlayback();
         const AC=window.AudioContext||window.webkitAudioContext;
         if(AC){const ac=new AC();if(ac.state==='suspended')ac.resume().catch(()=>{});}
         const s=new Audio(PRIME_CLIP);
@@ -3734,35 +3735,79 @@
 
     let mediaSessionReady = false;
 
-    function setupMediaSession(track){
+    function setAudioSessionPlayback(){
+      // Safari 16.4+：必须在真正出声播放前设置，车机/锁屏才会把网页当成“正在播放的媒体”
       try{
-        // Safari 16.4+：让纯音频在静音键开启、锁屏后仍可播放
-        if('audioSession' in navigator){
-          try{ navigator.audioSession.type='playback'; }catch(e){}
+        if('audioSession' in navigator && navigator.audioSession.type!=='playback'){
+          navigator.audioSession.type='playback';
         }
-        if(!('mediaSession' in navigator)) return;
-        const artwork=[{src:coverUrl(track),sizes:'512x512',type:'image/jpeg'}];
+      }catch(e){}
+    }
+
+    // 车机 / 锁屏只认标准图片封面：过滤无效和内联 SVG 封面，回退到应用图标（PNG）
+    function sessionArtwork(track){
+      let src='';
+      try{
+        let raw=coverUrl(track);
+        // 仅接受公网 http(s) 封面，data:image/svg+xml 之类在部分车机/WebKit 上会让整条元数据失效
+        if(typeof raw==='string'){
+          raw=raw.trim();
+          if(raw.startsWith('//'))raw='https:'+raw;
+          if(/^http:\/\//i.test(raw))raw=raw.replace(/^http:/i,'https:');
+          if(/^https:\/\//i.test(raw))src=raw;
+        }
+      }catch(e){}
+      if(!src){
+        try{ src=new URL('./icons/icon-512.png',location.href).href; }catch(e){ src=''; }
+      }
+      if(!src)return [];
+      let type;
+      if(/\.png(\?|#|$)/i.test(src))type='image/png';
+      else if(/\.webp(\?|#|$)/i.test(src))type='image/webp';
+      else if(/\.jpe?g(\?|#|$)/i.test(src))type='image/jpeg';
+      const item={src};
+      if(type)item.type=type;
+      return [item];
+    }
+
+    function setupMediaSessionHandlers(){
+      if(!('mediaSession' in navigator))return;
+      if(mediaSessionReady)return;
+      const ms=navigator.mediaSession;
+      const actions={
+        play:()=>{ resumeFromMediaSession(); },
+        pause:()=>{ try{ dom.audio.pause(); }catch(e){} },
+        previoustrack:()=>{ try{ playNext('prev'); }catch(e){ console.warn('mediaSession prev failed',e); } },
+        nexttrack:()=>{ try{ playNext('next'); }catch(e){ console.warn('mediaSession next failed',e); } },
+        stop:()=>{ try{ dom.audio.pause(); dom.audio.currentTime=0; }catch(e){} }
+      };
+      for(const [action,handler] of Object.entries(actions)){
+        // 只注册实际支持的动作；不要注册 seekbackward/seekforward，
+        // 否则 iOS 锁屏/车机可能把「上一首/下一首」替换成 ±15s 跳转键
+        try{ ms.setActionHandler(action,handler); }catch(e){}
+      }
+      mediaSessionReady=true;
+    }
+
+    function setupMediaSession(track){
+      if(!track)return;
+      setAudioSessionPlayback();
+      // 不支持 Media Session 的浏览器/车机退回用页面标题显示歌名
+      try{
+        document.title=(track.title||'')+(track.artist?' - '+track.artist:'')+' · JKK的小曲库';
+      }catch(e){}
+      // 先注册动作处理器，再写元数据：即使元数据构造失败，车机按键也不受影响
+      setupMediaSessionHandlers();
+      if(!('mediaSession' in navigator) || typeof MediaMetadata!=='function')return;
+      try{
         navigator.mediaSession.metadata=new MediaMetadata({
-          title:track.title||'',
+          title:track.title||'未知歌曲',
           artist:track.artist||'',
-          album:track.album||'Pikachu Music',
-          artwork
+          album:track.album||'皮卡丘音乐',
+          artwork:sessionArtwork(track)
         });
-        if(!mediaSessionReady){
-          const actions={
-            play:()=>dom.audio.play().catch(()=>{}),
-            pause:()=>dom.audio.pause(),
-            previoustrack:()=>playNext('prev'),
-            nexttrack:()=>playNext('next')
-          };
-          for(const [action,handler] of Object.entries(actions)){
-            try{ navigator.mediaSession.setActionHandler(action,handler); }catch(e){}
-          }
-          mediaSessionReady=true;
-        }
-        navigator.mediaSession.playbackState='playing';
       }catch(e){
-        console.warn('media session setup failed',e);
+        console.warn('media session metadata failed',e);
       }
     }
 
@@ -3809,22 +3854,22 @@
         track.audioUrl=probe.audioUrl;
         if(probe.lrc)track.lrc=probe.lrc;
         track.detailsLoaded=true;
+        setupMediaSession(track);
         dom.audio.loop=false;
         dom.audio.src=probe.audioUrl;
         try{
+          dom.audio.muted=state.muted;
+          await dom.audio.play();
+        }catch(e){
           dom.audio.muted=true;
           await dom.audio.play();
           dom.audio.muted=state.muted;
-        }catch(e){
-          dom.audio.muted=state.muted;
-          await dom.audio.play();
         }
         if(myGen!==playGeneration || state.currentTrack!==track){
           // 恢复期间已切歌：撤掉刚设的旧歌源，避免把旧声音带回
           try{dom.audio.pause();dom.audio.removeAttribute('src');dom.audio.load();}catch(e2){}
           return;
         }
-        setupMediaSession(track);
       }catch(e){
         console.error('recover failed',e);
         // 静默失败，不再弹误导性的「恢复失败」提示
@@ -3881,33 +3926,52 @@
 
     // 播放令牌：每次切歌递增，过期的异步流程（详情解析/恢复）全部作废，避免多首歌并发播放
     let playGeneration=0;
+    // 正在等待详情解析的播放令牌：此时旧音频仍在播，用于屏蔽旧音频迟到的 ended
+    let switchingGen=0;
     function invalidatePlayback(){
       playGeneration++;
       try{dom.audio.pause();dom.audio.currentTime=0;}catch(e){}
+    }
+
+    // 媒体会话「播放」键：播完/无源时重播当前曲目，暂停时继续
+    function resumeFromMediaSession(){
+      if(!state.currentTrack)return;
+      setAudioSessionPlayback();
+      if(!dom.audio.src || dom.audio.ended){
+        playTrack(state.currentTrack,state.playContext);
+        return;
+      }
+      try{ dom.audio.play().catch(()=>{}); }catch(e){}
     }
 
     async function playTrack(track,context){
       if(!track)return;
       const myGen=++playGeneration;
       const isStale=()=>myGen!==playGeneration;
-      // 切歌：先停掉当前音频并清空旧 src，避免解析新歌失败时残留上一首的声音
-      // （否则会出现「歌名/歌词是新歌，声音却是旧歌」的错位）
-      try{
-        dom.audio.pause();
-        dom.audio.removeAttribute('src');
-        dom.audio.load();
-      }catch(e){}
-      state.currentTrack=track;
-      state.playContext=context||state.playContext;
-      // 移动端：从搜索/歌单点歌后自动回到播放主视图，并显示封面页
-      if(typeof setMobileView==='function' && mobileView!=='player')setMobileView('player');
-      if(typeof window._mobileStageToCover==='function')window._mobileStageToCover();
+      const nextContext=context||state.playContext;
 
-      const applyUI=()=>{
-        dom.trackTitle.textContent=track.title||'';
-        dom.trackArtist.textContent=track.artist||'';
+      // 解析失败时恢复到当前真实的播放状态（旧歌未被中断）
+      const restorePlaybackUI=()=>{
+        if(!state.currentTrack){
+          // 首次点歌就失败：停掉手势解锁时循环的静音占位片段
+          try{dom.audio.pause();}catch(e){}
+          state.isPlaying=false;
+          setPlayIcon(false);
+          dom.playerStatus.textContent=t('playerStatusIdle');
+          return;
+        }
+        const hasSrc=!!dom.audio.src;
+        const playing=hasSrc && !dom.audio.paused && !dom.audio.ended;
+        state.isPlaying=playing;
+        setPlayIcon(playing);
+        dom.playerStatus.textContent=playing?t('playerStatusPlaying'):((hasSrc&&!dom.audio.ended)?t('playerStatusPaused'):t('playerStatusIdle'));
+      };
 
-        const sk=track.source;
+      const applyUI=(tr)=>{
+        dom.trackTitle.textContent=tr.title||'';
+        dom.trackArtist.textContent=tr.artist||'';
+
+        const sk=tr.source;
         const key=sk==='netease'?'sourceNetease':
                   sk==='qq'?'sourceQQ':
                   sk==='joox'?'sourceJoox':'sourceKuwo';
@@ -3922,77 +3986,105 @@
         dom.trackSourcePill.appendChild(txt);
 
         // 显示音质：LOSSLESS 或 320K（根据 qualityLabel）
-        if (track.qualityLabel) {
+        if (tr.qualityLabel) {
           dom.trackQualityPill.style.display = 'inline-block';
-          dom.trackQualityPill.textContent = track.qualityLabel;
+          dom.trackQualityPill.textContent = tr.qualityLabel;
         } else {
           dom.trackQualityPill.style.display = 'none';
         }
 
-        renderVinyl(track);
+        renderVinyl(tr);
       };
 
+      // 只显示 loading，不改标题/歌词、不动 <audio>：
+      // 车机/锁屏切歌等待网络时旧歌继续播，蓝牙不断流，Now Playing 会话不掉线
       dom.playerStatus.textContent=t('playerStatusLoading');
-      applyUI();
-
-      state.lyricLines = track.lrc ? parseLRC(track.lrc) : [];
-      renderLyrics();
-      updateMainFavButton();
-
       setPlayLoading(true);
 
-      // 详情未缓存时才需等待网络；已缓存（连播/预取）直接往下走，保证 play 紧跟调用栈
+      // 详情未缓存时才需等待网络；已由 prefetchNeighbors 预热的曲目不会进入这里，
+      // 从而保证 ended / 车机上一首下一首触发时 play() 仍在同一个同步调用栈里
       if(!(track.detailsLoaded && track.audioUrl)){
+        switchingGen=myGen;
         try{
           await ensureTrackDetails(track);
         }catch(e){
+          if(switchingGen===myGen)switchingGen=0;
           if(isStale())return;
+          restorePlaybackUI();
           showToast(t('toastPlayError'));
-          dom.playerStatus.textContent=t('playerStatusIdle');
-          setPlayIcon(false);
           return;
         }
+        if(switchingGen===myGen)switchingGen=0;
         if(isStale())return;
-        applyUI();
-        state.lyricLines = track.lrc ? parseLRC(track.lrc) : [];
-        renderLyrics();
       }
 
       if(!track.audioUrl){
         if(isStale())return;
+        restorePlaybackUI();
         showToast(t('toastPlayError'));
-        dom.playerStatus.textContent=t('playerStatusIdle');
-        setPlayIcon(false);
         return;
       }
+      if(isStale())return;
 
-      // 唯一的播放入口：只设一次 src、只调一次 play（带静音重试），避免双重 play 竞态
+      // ===== 同步切换区：状态、UI、元数据、换源、play() 全部放在同一个调用栈 =====
+      // 从这里到 audio.play() 的调用之间不能出现任何 await，否则后台自动播放会被拒绝
+      state.currentTrack=track;
+      state.playContext=nextContext;
+      // 移动端：从搜索/歌单点歌后自动回到播放主视图，并显示封面页
+      if(typeof setMobileView==='function' && mobileView!=='player')setMobileView('player');
+      if(typeof window._mobileStageToCover==='function')window._mobileStageToCover();
+
+      applyUI(track);
+      state.lyricLines = track.lrc ? parseLRC(track.lrc) : [];
+      renderLyrics();
+      updateMainFavButton();
+
+      // 先写媒体会话元数据 + audioSession，再换源播放：
+      // 这样起播瞬间车机/锁屏拿到的就是当前歌名、歌手、封面
+      setupMediaSession(track);
       dom.audio.loop=false; // 关掉解锁时静音片段的循环
       dom.audio.src=track.audioUrl;
-      dom.audio.muted=true; // 静音启动更容易通过自动播放策略
-      let played=false;
+
+      let played=true;
       try{
+        // 默认直接出声播放：muted 状态会被 iOS WebKit 剥夺 Now Playing 资格
+        //（表现为车机不显示歌名、上一首下一首按键失效）
+        dom.audio.muted=!!state.muted;
         await dom.audio.play();
-        played=true;
       }catch(e1){
         if(isStale())return;
-        // 静音也被拒：等待一个短暂的用户手势再试（点播放按钮即可），不再无条件重试
-        played=false;
+        // 只有出声播放被拒（后台/无手势）时才退回静音启动，成功后立刻恢复音量
+        try{
+          dom.audio.muted=true;
+          await dom.audio.play();
+          dom.audio.muted=!!state.muted;
+        }catch(e2){
+          if(isStale())return;
+          dom.audio.muted=!!state.muted;
+          played=false;
+        }
       }
       if(isStale())return;
-      dom.audio.muted=!!state.muted;
 
       if(played){
         // play/pause 事件会同步图标；这里兜底确保状态一致
         state.isPlaying=true;
         setPlayIcon(true);
         dom.playerStatus.textContent=t('playerStatusPlaying');
-        setupMediaSession(track);
-        prefetchNextTrack();
+        if('mediaSession' in navigator){
+          try{ navigator.mediaSession.playbackState='playing'; }catch(e){}
+        }
+        // 提前预热下一首 + 上一首，保证自动连播和车机切歌都能零等待
+        prefetchNeighbors();
       }else{
         state.isPlaying=false;
         setPlayIcon(false);
+        setVinylSpinning(false);
+        stopKaraokeTick();
         dom.playerStatus.textContent=t('playerStatusIdle');
+        if('mediaSession' in navigator){
+          try{ navigator.mediaSession.playbackState='paused'; }catch(e){}
+        }
         showToast('点播放按钮继续播放');
       }
 
@@ -4000,7 +4092,7 @@
       renderPlaylistList();
     }
 
-    // 预取下一首详情并缓存 audioUrl/lrc，使连播时 ensureTrackDetails 立即返回
+    // 预取相邻曲目的详情并缓存 audioUrl/lrc，使连播/车机按键时 ensureTrackDetails 立即返回
     let prefetchToken=0;
     // 搜索完成后并发预取前若干首的播放链接/歌词，命中缓存即可秒播。
     // 只取列表前 N 首，避免打爆 API；带 token 防竞态（新搜索/切歌会作废旧预取）。
@@ -4021,20 +4113,33 @@
       });
     }
 
-    async function prefetchNextTrack(){
+    // 取当前播放上下文里相对当前位置偏移 delta 的曲目（用于预热下一首 / 上一首）
+    function getNeighborTrack(delta){
       const list=getActiveList();
-      if(!list.length || !state.currentTrack)return;
+      if(!list || !list.length || !state.currentTrack)return null;
       let idx=list.findIndex(x=>x && x.uid===state.currentTrack.uid);
-      if(idx<0)idx=state.playContext.index??-1;
-      if(idx<0||idx>=list.length)return;
-      const nextIdx=(idx+1)%list.length;
-      const next=list[nextIdx];
-      if(!next || (next.detailsLoaded && next.audioUrl))return;
-      const token=++prefetchToken;
-      try{
-        await ensureTrackDetails(next,true); // 静默预取，不改播放状态UI
-        if(token!==prefetchToken)return; // 已切歌，放弃旧预取
-      }catch(e){/* 预取失败不影响播放，切歌时再解析 */}
+      if(idx<0 && Number.isInteger(state.playContext.index) && state.playContext.index>=0 && state.playContext.index<list.length){
+        idx=state.playContext.index;
+      }
+      if(idx<0)return null;
+      const mode=(state.playContext.type==='playlist') ? state.playMode : 'list';
+      if(mode==='single')return null; // 单曲循环不预取
+      const n=(idx+delta+list.length)%list.length;
+      if(n===idx)return null;
+      return list[n]||null;
+    }
+
+    function prefetchTrack(track){
+      if(!track || (track.detailsLoaded && track.audioUrl))return;
+      if(track._detailPromise)return; // 已在途，复用同一个 Promise
+      ensureTrackDetails(track,true,true).catch(()=>{}); // light：酷我只查最优候选
+    }
+
+    function prefetchNeighbors(){
+      const next=getNeighborTrack(1);
+      if(next)prefetchTrack(next);
+      const prev=getNeighborTrack(-1);
+      if(prev && prev!==next)prefetchTrack(prev);
     }
 
     function getActiveList(){
@@ -4541,10 +4646,13 @@
         hotLoading=false;
         if(status)status.textContent=`${j.data['榜单名称']||'热歌榜'} · 共 ${hotTracks.length} 首`;
         renderHotList();
-        // 后台预取第一首详情：让用户首次点播走同步快路径，play 留在手势栈内，
-        // 避免「首次解析慢/失败」与「await 后脱离手势栈导致播放被拒」
+        // 后台预取前几首详情：一键播放/首曲播完切下一首走同步快路径，
+        // 避免车机蓝牙/锁屏下 await 后脱离手势栈导致自动播放被拒
         if(hotTracks.length && typeof ensureTrackDetails==='function'){
-          ensureTrackDetails(hotTracks[0],true).catch(()=>{});
+          const preN=Math.min(3,hotTracks.length);
+          for(let i=0;i<preN;i++){
+            ensureTrackDetails(hotTracks[i],true,true).catch(()=>{});
+          }
         }
       }catch(e){
         hotLoading=false; hotFailed=true;
@@ -4844,7 +4952,7 @@
         dom.audio.volume=parseFloat(dom.volumeSlider.value);
       });
 
-      let lastPositionReport=0;
+      let lastNeighborPrefetchAt=0;
       dom.audio.addEventListener('timeupdate',()=>{
         const cur=dom.audio.currentTime||0, dur=dom.audio.duration||0;
         dom.currentTime.textContent=formatTime(cur);
@@ -4858,10 +4966,15 @@
         const intensity = Math.abs(Math.sin(cur * 2.3));
         audioLevel = 0.3 + 0.7 * intensity * (dom.audio.volume || 1);
         updateLyricsHighlight(cur);
+        // 不再在 timeupdate 里高频调用 setPositionState：
+        // iOS 锁屏/车机频繁 IPC 会冲刷控制布局（只剩 ±15s、没有上一首/下一首）。
+        // 进度状态改为在 loadedmetadata / seeked / play / pause / ratechange 时更新。
+        // 临近结尾时兜底再预热下一首，避免 ended 时还在等网络导致后台自动播放被拒
         const now=Date.now();
-        if(now-lastPositionReport>2000){
-          lastPositionReport=now;
-          updateMediaSessionPosition(cur,dur);
+        if(!dom.audio.paused && dur>0 && dur-cur<=20 && now-lastNeighborPrefetchAt>3000){
+          lastNeighborPrefetchAt=now;
+          const next=getNeighborTrack(1);
+          if(next && !(next.detailsLoaded && next.audioUrl))prefetchTrack(next);
         }
         if(!dom.audio.paused) markAudioProgress(cur);
       });
@@ -4871,6 +4984,8 @@
         setVinylSpinning(true);
         dom.playerStatus.textContent=t('playerStatusPlaying');
         startKaraokeTick();
+        setAudioSessionPlayback();
+        updateMediaSessionPosition(dom.audio.currentTime||0,dom.audio.duration||0);
         if('mediaSession' in navigator){
           try{ navigator.mediaSession.playbackState='playing'; }catch(e){}
         }
@@ -4882,17 +4997,24 @@
         dom.playerStatus.textContent=t('playerStatusPaused');
         stopKaraokeTick();
         audioLevel = 0;
+        updateMediaSessionPosition(dom.audio.currentTime||0,dom.audio.duration||0);
         if('mediaSession' in navigator){
           try{ navigator.mediaSession.playbackState='paused'; }catch(e){}
         }
       });
       dom.audio.addEventListener('ended',()=>{
-        // 静音解锁片段结束，忽略，不触发连播
         audioLevel = 0;
-        if('mediaSession' in navigator){
-          try{ navigator.mediaSession.playbackState='none'; }catch(e){}
-        }
+        // 旧音频延迟送达的 ended（此时已切到新歌）忽略；解析新歌期间也不重复触发连播
+        if(!dom.audio.ended)return;
+        if(switchingGen===playGeneration)return;
+        // 不把 playbackState 置为 'none'：否则车机/锁屏会摘掉媒体会话，上一首下一首按键失效；
+        // 保持会话活跃，由下一首的 play 事件接管状态
         playNext('next');
+      });
+      // 进度状态：只在这些低频节点上报，避免高频 setPositionState 冲刷车机/锁屏控件
+      const syncMediaPosition=()=>updateMediaSessionPosition(dom.audio.currentTime||0,dom.audio.duration||0);
+      ['loadedmetadata','durationchange','seeked','ratechange'].forEach(ev=>{
+        dom.audio.addEventListener(ev,syncMediaPosition);
       });
 
       dom.progressWrapper.addEventListener('click',e=>{
@@ -4968,6 +5090,12 @@
           if(shortcutOpen)dom.shortcutModal.classList.remove('show');
           return;
         }
+
+        // 媒体键兜底：部分车机/浏览器不支持 MediaSession 时，媒体键会以 keydown 形式落到页面
+        if(e.key==='MediaTrackNext'){e.preventDefault();playNext('next');return;}
+        if(e.key==='MediaTrackPrevious'){e.preventDefault();playNext('prev');return;}
+        if(e.key==='MediaPlayPause'){e.preventDefault();togglePlayPause();return;}
+        if(e.key==='MediaStop'){e.preventDefault();try{dom.audio.pause();}catch(err){}return;}
 
         if(playlistOpen || shortcutOpen){
           return;
@@ -5309,6 +5437,8 @@
       setupParticles();
       // setupRipple(); // 已去掉点击水波纹反馈动效
       setupEvents();
+      setupMediaSessionHandlers();
+      setAudioSessionPlayback();
       setLanguage(state.language);
       renderPlaylistOptions();
       renderPlaylistList();
